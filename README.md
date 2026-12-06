@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PHARMA-CONNECT — frontend Next.js
 
-## Getting Started
+Plateforme de mise en relation entre pharmacies et clients (Congo-Brazzaville).
+Ce frontend est branché sur le backend Laravel **`~/Documents/mon-backend`** (Sanctum, token Bearer).
 
-First, run the development server:
+## Même backend que ShopX, base de données à part
+
+Un **seul serveur** `mon-backend` (127.0.0.1:8001) sert ShopX et PharmaConnect. Chaque requête
+de ce site porte l'en-tête `X-App: pharmaconnect` (`src/lib/api.ts`), qui fait basculer le backend
+sur la base `pharmaconnect` (`mon-backend/config/pharma.php`, `App\Support\AppContext`).
+
+|  | ShopX | PharmaConnect |
+| --- | --- | --- |
+| Base MySQL | `laravel` | `pharmaconnect` |
+| API | 127.0.0.1:8001 | 127.0.0.1:8001 (même serveur) |
+| Front | 127.0.0.1:3000 | 127.0.0.1:3001 |
+| Reverb | 8080, app ShopX | 8080, app PharmaConnect |
+| Gmail expéditeur | `gmail-sender.json` | `gmail-sender-pharma.json` |
+
+## Lancer en local
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+sudo /opt/lampp/lampp startmysql                 # MySQL (XAMPP, port 3307)
+cd ~/Documents/pharma-connect && bash start.sh   # backend 8001 (s'il ne tourne pas) + site 3001
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Commandes sur la base PharmaConnect :
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cd ~/Documents/mon-backend
+php artisan migrate --database=pharma
+php artisan user:admin votre@email.com --app=pharmaconnect
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Ne pas lancer `php artisan config:cache` dans `mon-backend`.
 
-## Learn More
+## Google, e-mails et messagerie
 
-To learn more about Next.js, take a look at the following resources:
+Tout passe par le backend (mêmes contrôleurs que ShopX) :
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Fonction | Front | Backend |
+| --- | --- | --- |
+| Connexion / inscription avec Google | bouton sur `/connexion` et `/inscription`, retour sur `/auth/google/callback` | `GET /api/auth/google` (Socialite) |
+| Gmail expéditeur des e-mails | Admin → E-mails (Gmail) | `GET /api/admin/gmail`, `/api/admin/gmail/connect` |
+| Suivi des e-mails (envoyés, ouverts…) | Admin → E-mails (Gmail) | `GET /api/admin/emails` |
+| Messagerie | `/messages` (en-tête, fiche pharmacie « Écrire à la pharmacie ») | `/api/conversations`, `/api/conversations/{id}/messages` |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Dans `mon-backend/.env.pharma` :
 
-## Deploy on Vercel
+```
+GOOGLE_CLIENT_ID=…            (même client OAuth que ShopX)
+GOOGLE_CLIENT_SECRET=…
+GOOGLE_REDIRECT_URI=http://127.0.0.1:8002/api/auth/google/callback
+FRONTEND_URL=http://127.0.0.1:3001
+GMAIL_RETURN_PATH=/admin
+GMAIL_TOKEN_FILE=gmail-sender-pharma.json
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`GOOGLE_REDIRECT_URI` doit aussi figurer dans les « URI de redirection autorisés » du client OAuth (Google Cloud Console), et l'API Gmail doit y être activée.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Correspondance avec le backend
+
+| PHARMA-CONNECT | mon-backend |
+| --- | --- |
+| Pharmacie | `Shop` (`/shop`, `/shops`) |
+| Pharmacien | utilisateur de rôle `vendeur` |
+| Médicament + stock déclaré | `Product` (`name`, `description`, `price`, `stock`) |
+| Demande de réservation | panier `/cart` puis `POST /orders` (une demande par pharmacie) |
+| Retrait / livraison | `order_type` = `purchase` / `delivery` |
+| Suivi | `status` : pending → confirmed → preparing → shipped → delivered (ou cancelled) |
+
+## Espaces
+
+- **Client** : recherche (`/recherche`), fiche produit et comparaison des prix, pharmacies, réservation (`/panier`), suivi (`/commandes`), avis, notifications.
+- **Pharmacie** (`/pharmacie`) : création de la fiche, tableau de bord, catalogue & stocks avec alertes, gestion des demandes (confirmer / refuser / prête / remise).
+- **Admin** (`/admin`) : statistiques, commandes, pharmacies, modération du catalogue (doublons), clients.
+
+## Pas encore géré par le backend
+
+Ces informations passent pour l'instant par les champs texte existants, ou sont à ajouter côté Laravel :
+
+- coordonnées GPS, horaires et téléphone des pharmacies (pour l'instant dans la description de la pharmacie) ;
+- envoi de l'ordonnance en fichier (pour l'instant une simple mention dans la note de commande) ;
+- moyen de paiement (dans la note), paiement Mobile Money / Airtel Money ;
+- validation des pharmacies par l'admin, suspension de comptes ;
+- substance active, catégorie et laboratoire comme champs à part (pour l'instant dans la description, qui sert aussi à la recherche) ;
+- espace livreur ;
+- connexion par numéro de téléphone.
+# PharmaConnect
