@@ -1,0 +1,211 @@
+// Types alignés sur les réponses JSON de mon-backend (Laravel).
+// Correspondance métier : Shop = pharmacie, Product = médicament,
+// rôle "vendeur" = pharmacien, Order = réservation / commande.
+
+export type Role = "client" | "vendeur" | "seller" | "admin";
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  profile_photo?: string | null;
+  created_at?: string;
+}
+
+export interface Pharmacy {
+  id: number;
+  user_id: number;
+  name: string;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+  products?: Medicine[];
+}
+
+export interface Medicine {
+  id: number;
+  user_id: number;
+  shop_id: number | null;
+  name: string;
+  description: string | null;
+  price: string | number;
+  stock: number;
+  created_at: string;
+  updated_at: string;
+  user?: User;
+  shop?: Pharmacy | null;
+}
+
+export type OrderStatus =
+  | "pending"
+  | "confirmed"
+  | "preparing"
+  | "shipped"
+  | "delivered"
+  | "cancelled";
+
+export interface OrderItem {
+  id: number;
+  order_id: number;
+  product_id: number;
+  quantity: number;
+  price: string | number;
+  product?: Medicine | null;
+}
+
+export interface Order {
+  id: number;
+  user_id: number;
+  status: OrderStatus;
+  order_type: "purchase" | "delivery";
+  recipient_name: string | null;
+  phone: string | null;
+  city: string | null;
+  neighborhood: string | null;
+  address: string | null;
+  address_details: string | null;
+  delivery_note: string | null;
+  delivery_date: string | null;
+  delivery_time: string | null;
+  created_at: string;
+  updated_at: string;
+  user?: User;
+  items: OrderItem[];
+}
+
+export interface CartItem {
+  id: number;
+  cart_id: number;
+  product_id: number;
+  quantity: number;
+  product: Medicine;
+}
+
+export interface AppNotification {
+  id: string;
+  data: { type: string; message: string; [k: string]: unknown };
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface ChatUser extends User {
+  is_online?: boolean;
+  profile_photo_url?: string | null;
+}
+
+export interface Conversation {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  unread_count?: number;
+  participants: ChatUser[];
+}
+
+export interface ChatMessage {
+  id: number;
+  conversation_id: number;
+  sender_id: number;
+  message: string;
+  read_at: string | null;
+  created_at: string;
+  sender?: User;
+}
+
+/** Suivi d'un e-mail envoyé par le Gmail expéditeur (EmailLog côté backend). */
+export interface EmailLog {
+  id: number;
+  order_id: number | null;
+  user_id: number | null;
+  email: string;
+  audience: "client" | "vendeur" | "admin";
+  status: "sent" | "pending" | "failed";
+  attempts: number;
+  sent_at: string | null;
+  opened_at: string | null;
+  last_opened_at: string | null;
+  open_count: number;
+  created_at: string;
+  user?: { id: number; name: string; role: Role } | null;
+}
+
+export type LogLevel = "info" | "warning" | "error";
+
+/** Entrée du journal d'activité (ActivityLog côté backend). */
+export interface ActivityLog {
+  id: number;
+  user_id: number | null;
+  level: LogLevel;
+  category: string;
+  action: string;
+  description: string;
+  method: string | null;
+  path: string | null;
+  status: number | null;
+  ip: string | null;
+  user_agent: string | null;
+  meta: { email?: string; route?: Record<string, unknown> } | null;
+  created_at: string;
+  user?: { id: number; name: string; email: string; role: Role } | null;
+}
+
+export interface Review {
+  id: number;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  user_id?: number;
+  product_id?: number;
+  user?: { id: number; name: string };
+  product?: { id: number; name: string; shop_id: number | null; shop?: { id: number; name: string } | null } | null;
+}
+
+export type FeedbackType = "suggestion" | "bug" | "plainte" | "compliment" | "autre";
+export type FeedbackStatus = "new" | "in_progress" | "resolved";
+
+/** Retour sur la plateforme (Feedback côté backend). */
+export interface Feedback {
+  id: number;
+  user_id: number | null;
+  name: string | null;
+  email: string | null;
+  type: FeedbackType;
+  rating: number | null;
+  message: string;
+  page: string | null;
+  status: FeedbackStatus;
+  admin_reply: string | null;
+  replied_at: string | null;
+  created_at: string;
+  user?: { id: number; name: string; email: string; role: Role } | null;
+}
+
+export interface MonthlySales {
+  mois: string;
+  ca: number;
+}
+
+export interface MonthlyOrders {
+  mois: string;
+  commandes: number;
+}
+
+export interface PharmacyDashboard {
+  produits: number;
+  commandes: number;
+  chiffre_affaires: number;
+  ventes_mensuelles: MonthlySales[];
+  commandes_mensuelles: MonthlyOrders[];
+  top_produits: { product_id: number; nom: string | null; quantite_vendue: number }[];
+}
+
+export interface AdminDashboard {
+  clients: number;
+  vendeurs: number;
+  admins: number;
+  produits: number;
+  commandes: number;
+  chiffre_affaires: number;
+  ventes_mensuelles: MonthlySales[];
+  commandes_mensuelles: MonthlyOrders[];
+}

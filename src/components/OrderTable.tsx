@@ -1,0 +1,48 @@
+import Link from "next/link";
+import { formatDate, formatPrice, orderTotal } from "@/lib/format";
+import type { Order } from "@/lib/types";
+import { StatusBadge } from "./ui";
+
+const COLS = "sm:grid-cols-[72px_1fr_130px_120px_160px]";
+
+/** Tableau des réservations, chaque ligne ouvre le détail. */
+export function OrderTable({ orders, showClient = false }: { orders: Order[]; showClient?: boolean }) {
+  return (
+    <div className="panel overflow-hidden">
+      <div className={`hidden border-b border-line bg-paper/60 sm:grid ${COLS}`}>
+        <span className="th">N°</span>
+        <span className="th">{showClient ? "Client et produits" : "Produits"}</span>
+        <span className="th">Date</span>
+        <span className="th text-right">Total</span>
+        <span className="th">Statut</span>
+      </div>
+      <ul className="divide-y divide-line">
+        {orders.map((o) => {
+          const pharmacies = [...new Set(o.items.map((i) => i.product?.shop?.name).filter(Boolean))].join(", ");
+          return (
+            <li key={o.id}>
+              <Link href={`/commandes/${o.id}`} className={`grid gap-1 py-1 text-sm transition-colors hover:bg-paper/70 sm:items-center sm:gap-0 sm:py-0 ${COLS}`}>
+                <span className="td font-mono text-muted">#{o.id}</span>
+                <span className="td min-w-0">
+                  {showClient && o.user && <span className="block font-medium">{o.user.name}</span>}
+                  <span className={`block truncate ${showClient ? "text-muted" : ""}`}>
+                    {o.items.map((i) => `${i.quantity} × ${i.product?.name ?? "Produit supprimé"}`).join(", ")}
+                  </span>
+                  <span className="block truncate text-xs text-muted">
+                    {o.order_type === "delivery" ? "Livraison" : "Retrait"}
+                    {pharmacies && ` · ${pharmacies}`}
+                  </span>
+                </span>
+                <span className="td text-muted">{formatDate(o.created_at)}</span>
+                <span className="td tabular-nums sm:text-right">{formatPrice(orderTotal(o.items))}</span>
+                <span className="td">
+                  <StatusBadge status={o.status} />
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
