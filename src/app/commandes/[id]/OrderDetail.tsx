@@ -12,6 +12,7 @@ import { Alert, Spinner, StatusBadge } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { formatDate, formatPrice, isPharmacist, orderTotal, STATUS_LABEL } from "@/lib/format";
 import type { Order, OrderStatus } from "@/lib/types";
+import { productHref } from "@/lib/links";
 
 const FLOW: OrderStatus[] = ["pending", "confirmed", "preparing", "shipped", "delivered"];
 
@@ -145,7 +146,7 @@ function Detail() {
                     <div className="flex items-center gap-3">
                       <ProductImage src={i.product?.image_url} alt="" className="size-10 rounded-lg" />
                       {i.product ? (
-                        <Link href={`/produits/${i.product.id}`} className="hover:underline">
+                        <Link href={productHref(i.product)} className="hover:underline">
                           {i.product.name}
                         </Link>
                       ) : (

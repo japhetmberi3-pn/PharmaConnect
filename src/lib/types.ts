@@ -20,6 +20,11 @@ export interface Pharmacy {
   user_id: number;
   name: string;
   description: string | null;
+  /** Position GPS (null : pas encore placée sur la carte). */
+  latitude?: number | null;
+  longitude?: number | null;
+  /** Distance au visiteur en km, avec « autour de moi » (?lat=&lng=). */
+  distance_km?: number | null;
   created_at: string;
   updated_at: string;
   products?: Medicine[];
@@ -35,6 +40,14 @@ export interface Medicine {
   stock: number;
   /** URL publique de la photo du produit (null : pictogramme). */
   image_url?: string | null;
+  /** Fiche réglementaire (renseignée par la pharmacie ou le back-office). */
+  dci?: string | null;
+  dosage?: string | null;
+  form?: string | null;
+  packaging?: string | null;
+  laboratory?: string | null;
+  barcode?: string | null;
+  prescription_required?: boolean;
   created_at: string;
   updated_at: string;
   user?: User;

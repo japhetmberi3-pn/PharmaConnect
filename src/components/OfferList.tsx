@@ -12,6 +12,7 @@ import { useAuth } from "./AuthProvider";
 import { REFRESH_EVENT } from "./Header";
 import { ProductImage } from "./ProductImage";
 import { Dot } from "./ui";
+import { pharmacyHref, productHref } from "@/lib/links";
 
 /**
  * Liste d'offres : un médicament proposé par une pharmacie, avec prix,
@@ -46,11 +47,11 @@ function MedicineLabel({ medicine, showPharmacy }: { medicine: Medicine; showPha
   const { category, text } = splitCategory(medicine.description);
   return (
     <div className="flex min-w-0 items-center gap-4">
-      <Link href={`/produits/${medicine.id}`} tabIndex={-1} aria-hidden="true">
+      <Link href={productHref(medicine)} tabIndex={-1} aria-hidden="true">
         <ProductImage src={medicine.image_url} alt="" />
       </Link>
     <div className="min-w-0">
-      <Link href={`/produits/${medicine.id}`} className="font-medium hover:underline hover:underline-offset-2">
+      <Link href={productHref(medicine)} className="font-medium hover:underline hover:underline-offset-2">
         {medicine.name}
       </Link>
       {text && <p className="mt-0.5 line-clamp-1 text-sm text-muted">{text}</p>}
@@ -63,7 +64,7 @@ function MedicineLabel({ medicine, showPharmacy }: { medicine: Medicine; showPha
         )}
         {showPharmacy && medicine.shop && (
           <>
-            <Link href={`/pharmacies/${medicine.shop.id}`} className="text-ink hover:underline">
+            <Link href={pharmacyHref(medicine.shop)} className="text-ink hover:underline">
               {medicine.shop.name}
             </Link>
             <span className="mx-1.5">·</span>
@@ -82,7 +83,7 @@ function PharmacyLabel({ medicine }: { medicine: Medicine }) {
   return (
     <div className="min-w-0">
       {shop ? (
-        <Link href={`/pharmacies/${shop.id}`} className="font-medium hover:underline hover:underline-offset-2">
+        <Link href={pharmacyHref(shop)} className="font-medium hover:underline hover:underline-offset-2">
           {shop.name}
         </Link>
       ) : (
@@ -90,7 +91,7 @@ function PharmacyLabel({ medicine }: { medicine: Medicine }) {
       )}
       {address && <p className="mt-0.5 truncate text-sm text-muted">{address}</p>}
       <p className="mt-1.5 text-xs text-muted">
-        <Link href={`/produits/${medicine.id}`} className="text-ink hover:underline">
+        <Link href={productHref(medicine)} className="text-ink hover:underline">
           {medicine.name}
         </Link>
         <span className="mx-1.5">·</span>

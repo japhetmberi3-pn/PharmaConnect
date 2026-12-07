@@ -2,30 +2,52 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { RequireAuth } from "@/components/RequireAuth";
 import { Alert, Empty, PageTitle, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { detail } from "@/lib/format";
 import type { Pharmacy } from "@/lib/types";
+import { pharmacyHref } from "@/lib/links";
+import { LocateFixed, Map as MapIcon } from "lucide-react";
+import { PharmaciesMap } from "@/components/maps/PharmaciesMap";
+import { formatDistance } from "@/lib/geo";
+import type { LatLngLiteral } from "@/lib/gmaps";
 
 export function PharmacyList() {
-  return (
-    <RequireAuth>
-      <List />
-    </RequireAuth>
-  );
+  return <List />;
 }
 
-const COLS = "md:grid-cols-[1.2fr_1.4fr_160px_110px]";
+const COLS = "md:grid-cols-[1.2fr_1.4fr_150px_90px_100px]";
 
 function List() {
   const [pharmacies, setPharmacies] = useState<Pharmacy[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
+  const [me, setMe] = useState<LatLngLiteral | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
+  const [showMap, setShowMap] = useState(true);
 
   useEffect(() => {
-    api<Pharmacy[]>("/shops").then(setPharmacies).catch((e) => setError(errorMessage(e)));
-  }, []);
+    // Avec la position du visiteur, le serveur calcule les distances et trie.
+    api<Pharmacy[]>(me ? `/shops?lat=${me.lat}&lng=${me.lng}` : "/shops").then(setPharmacies).catch((e) => setError(errorMessage(e)));
+  }, [me]);
+
+  const aroundMe = () => {
+    if (!navigator.geolocation) return setGeoError("Votre appareil ne permet pas la géolocalisation.");
+    setLocating(true);
+    setGeoError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        setMe({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      },
+      () => {
+        setLocating(false);
+        setGeoError("Position refusée ou indisponible : autorisez la localisation dans votre navigateur.");
+      },
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 },
+    );
+  };
 
   if (error) return <Alert>{error}</Alert>;
   if (!pharmacies) return <Spinner />;
@@ -36,8 +58,28 @@ function List() {
   return (
     <div>
       <PageTitle title="Pharmacies" subtitle={`${pharmacies.length} pharmacie${pharmacies.length > 1 ? "s" : ""} partenaire${pharmacies.length > 1 ? "s" : ""}`}>
-        <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrer par nom ou quartier" className="input w-72" />
+        <div className="flex flex-wrap gap-2">
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrer par nom ou quartier" className="input w-72 max-w-full" />
+          <button type="button" onClick={aroundMe} disabled={locating} className={`btn ${me ? "btn-primary" : "btn-secondary"}`}>
+            <LocateFixed size={16} /> {locating ? "Localisation…" : "Autour de moi"}
+          </button>
+          <button type="button" onClick={() => setShowMap((v) => !v)} className="btn btn-ghost" aria-pressed={showMap}>
+            <MapIcon size={16} /> {showMap ? "Masquer la carte" : "Afficher la carte"}
+          </button>
+        </div>
       </PageTitle>
+
+      {geoError && (
+        <div className="mb-4">
+          <Alert>{geoError}</Alert>
+        </div>
+      )}
+      {me && <p className="mb-4 text-sm text-muted">Pharmacies triées de la plus proche à la plus éloignée de votre position.</p>}
+      {showMap && (
+        <div className="mb-6">
+          <PharmaciesMap pharmacies={list} me={me} />
+        </div>
+      )}
 
       {list.length === 0 ? (
         <Empty title="Aucune pharmacie trouvée" />
@@ -48,11 +90,12 @@ function List() {
             <span className="th">Adresse</span>
             <span className="th">Téléphone</span>
             <span className="th text-right">En stock</span>
+            <span className="th text-right">Distance</span>
           </div>
           <ul className="divide-y divide-line">
             {list.map((p) => (
               <li key={p.id}>
-                <Link href={`/pharmacies/${p.id}`} className={`grid py-1 text-sm hover:bg-paper/70 md:py-0 ${COLS}`}>
+                <Link href={pharmacyHref(p)} className={`grid py-1 text-sm hover:bg-paper/70 md:py-0 ${COLS}`}>
                   <span className="td font-medium">{p.name}</span>
                   <span className="td truncate text-muted">{detail(p.description, "Adresse") ?? "—"}</span>
                   <span className="td tabular-nums text-muted">{detail(p.description, "Téléphone") ?? "—"}</span>
@@ -61,6 +104,7 @@ function List() {
                     <span className="text-line"> / </span>
                     {p.products?.length ?? 0}
                   </span>
+                  <span className="td tabular-nums text-muted md:text-right">{formatDistance(p.distance_km) ?? (me ? "non placée" : "—")}</span>
                 </Link>
               </li>
             ))}

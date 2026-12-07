@@ -12,16 +12,21 @@ import { api, errorMessage } from "@/lib/api";
 import { CATEGORIES, splitCategory } from "@/lib/categories";
 import { formatDate, formatPrice } from "@/lib/format";
 import type { Medicine, Review } from "@/lib/types";
+import { idFromParam, productHref } from "@/lib/links";
 
-export function ProductDetail() {
-  const { id } = useParams<{ id: string }>();
+/** `initial` : fiche déjà lue par le serveur (affichage immédiat, contenu visible des moteurs). */
+export function ProductDetail({ initial = null }: { initial?: Medicine | null }) {
+  const params = useParams<{ id: string }>();
+  const id = idFromParam(params.id);
   const { user } = useAuth();
-  const [medicine, setMedicine] = useState<Medicine | null>(null);
-  const [offers, setOffers] = useState<Medicine[]>([]);
+  const [medicine, setMedicine] = useState<Medicine | null>(initial?.id === id ? initial : null);
+  // Avant la comparaison avec les autres pharmacies : au moins l'offre de cette fiche.
+  const [offers, setOffers] = useState<Medicine[]>(initial?.id === id && initial ? [initial] : []);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api<Medicine>(`/products/${id}`)
+    if (id === null) return;
+    (initial?.id === id ? Promise.resolve(initial) : api<Medicine>(`/products/${id}`))
       .then(async (m) => {
         setMedicine(m);
         // Même médicament dans les autres pharmacies, pour comparer les prix.
@@ -30,8 +35,9 @@ export function ProductDetail() {
         setOffers(all.sort((a, b) => Number(a.price) - Number(b.price)));
       })
       .catch((e) => setError(errorMessage(e)));
-  }, [id]);
+  }, [id, initial]);
 
+  if (id === null) return <Alert>Médicament introuvable.</Alert>;
   if (error) return <Alert>{error}</Alert>;
   if (!medicine) return <Spinner />;
 
@@ -90,7 +96,7 @@ export function ProductDetail() {
           <Reviews productId={medicine.id} canReview={user.role === "client"} />
         ) : (
           <p className="text-sm text-muted">
-            <Link href={`/connexion?next=/produits/${medicine.id}`} className="link">
+            <Link href={`/connexion?next=${productHref(medicine)}`} className="link">
               Connectez-vous
             </Link>{" "}
             pour lire et publier des avis.

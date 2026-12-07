@@ -5,31 +5,34 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { ProductGrid } from "@/components/ProductCard";
-import { RequireAuth } from "@/components/RequireAuth";
 import { Alert, Empty, Section, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { parseDetails } from "@/lib/format";
 import type { Pharmacy } from "@/lib/types";
+import { idFromParam } from "@/lib/links";
+import { Navigation } from "lucide-react";
+import { PharmaciesMap } from "@/components/maps/PharmaciesMap";
+import { directionsUrl, positionOf } from "@/lib/geo";
 
-export function PharmacyDetail() {
-  return (
-    <RequireAuth>
-      <Detail />
-    </RequireAuth>
-  );
+/** `initial` : fiche déjà lue par le serveur (affichage immédiat, contenu visible des moteurs). */
+export function PharmacyDetail({ initial = null }: { initial?: Pharmacy | null }) {
+  return <Detail initial={initial} />;
 }
 
-function Detail() {
-  const { id } = useParams<{ id: string }>();
-  const [pharmacy, setPharmacy] = useState<Pharmacy | null>(null);
+function Detail({ initial }: { initial: Pharmacy | null }) {
+  const params = useParams<{ id: string }>();
+  const id = idFromParam(params.id);
+  const [pharmacy, setPharmacy] = useState<Pharmacy | null>(initial?.id === id ? initial : null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const { user } = useAuth();
 
   useEffect(() => {
+    if (id === null || initial?.id === id) return;
     api<Pharmacy>(`/shops/${id}`).then(setPharmacy).catch((e) => setError(errorMessage(e)));
-  }, [id]);
+  }, [id, initial]);
 
+  if (id === null) return <Alert>Pharmacie introuvable.</Alert>;
   if (error) return <Alert>{error}</Alert>;
   if (!pharmacy) return <Spinner />;
 
@@ -75,9 +78,18 @@ function Detail() {
                 Appeler la pharmacie
               </a>
             )}
+            <a href={directionsUrl(pharmacy)} target="_blank" rel="noopener noreferrer" className="btn btn-secondary w-full">
+              <Navigation size={16} /> Itinéraire
+            </a>
           </div>
         </div>
       </div>
+
+      {positionOf(pharmacy) && (
+        <Section title="Plan d’accès">
+          <PharmaciesMap pharmacies={[pharmacy]} zoom={16} className="h-[320px]" />
+        </Section>
+      )}
 
       <Section
         title={`Catalogue · ${pharmacy.products?.length ?? 0}`}

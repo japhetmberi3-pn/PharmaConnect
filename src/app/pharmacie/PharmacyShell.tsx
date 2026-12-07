@@ -6,6 +6,7 @@ import { BackOffice } from "@/components/BackOffice";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Alert, Field, Spinner } from "@/components/ui";
 import { api, ApiError, errorMessage } from "@/lib/api";
+import { pharmacyHref } from "@/lib/links";
 import type { Order, Pharmacy } from "@/lib/types";
 
 export function PharmacyShell({ children }: { children: React.ReactNode }) {
@@ -46,7 +47,8 @@ function Shell({ children }: { children: React.ReactNode }) {
         { label: "Tableau de bord", href: "/pharmacie", active: pathname === "/pharmacie" },
         { label: "Demandes", href: "/pharmacie/commandes", active: pathname === "/pharmacie/commandes", count: pending },
         { label: "Catalogue et stocks", href: "/pharmacie/catalogue", active: pathname === "/pharmacie/catalogue" },
-        { label: "Fiche publique", href: `/pharmacies/${pharmacy.id}`, active: false },
+        { label: "Position sur la carte", href: "/pharmacie/fiche", active: pathname === "/pharmacie/fiche" },
+        { label: "Fiche publique", href: pharmacyHref(pharmacy), active: false },
       ]}
     >
       {children}

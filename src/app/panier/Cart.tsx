@@ -12,6 +12,7 @@ import { Alert, Empty, Field, PageTitle, Segmented, Spinner } from "@/components
 import { api, errorMessage } from "@/lib/api";
 import { formatPrice, orderTotal } from "@/lib/format";
 import type { CartItem, Order, Pharmacy } from "@/lib/types";
+import { productHref } from "@/lib/links";
 
 export function Cart() {
   return (
@@ -176,7 +177,7 @@ function PharmacyGroup({
               <li key={i.id} className="flex items-center gap-4 px-5 py-4">
                 <ProductImage src={i.product.image_url} alt="" className="size-12 rounded-xl" />
                 <div className="min-w-0 flex-1">
-                  <Link href={`/produits/${i.product.id}`} className="font-medium hover:underline">
+                  <Link href={productHref(i.product)} className="font-medium hover:underline">
                     {i.product.name}
                   </Link>
                   <p className="mt-0.5 tabular-nums text-xs text-muted">{formatPrice(i.product.price)} l&apos;unité</p>

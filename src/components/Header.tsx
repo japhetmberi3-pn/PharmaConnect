@@ -77,7 +77,7 @@ export function Header() {
 
   return (
     <header className="border-b border-line bg-white">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-8 px-5">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:gap-8 sm:px-5">
         <Link href={user ? homeFor(user.role) : "/"} aria-label="Accueil">
           <Logo />
         </Link>
@@ -135,7 +135,8 @@ export function Header() {
               <Link href="/connexion" className="btn btn-ghost text-ink">
                 Connexion
               </Link>
-              <Link href="/inscription" className="btn btn-secondary">
+              {/* Sur téléphone, « Créer un compte » est proposé sur la page de connexion. */}
+              <Link href="/inscription" className="btn btn-secondary hidden sm:inline-flex">
                 Créer un compte
               </Link>
             </>

@@ -10,6 +10,7 @@ import { Alert, PageTitle, Spinner, StatStrip } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { formatDate, isPharmacist } from "@/lib/format";
 import type { Review } from "@/lib/types";
+import { productHref } from "@/lib/links";
 
 /*
  * Avis et évaluations (GET /reviews, selon le rôle) :
@@ -183,7 +184,7 @@ function Content() {
                         {r.product && (
                           <p className="mt-0.5 text-[13px] text-muted">
                             sur{" "}
-                            <Link href={`/produits/${r.product.id}`} className="link">
+                            <Link href={productHref(r.product)} className="link">
                               {r.product.name}
                             </Link>
                             {r.product.shop && ` · ${r.product.shop.name}`}

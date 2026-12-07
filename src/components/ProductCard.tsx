@@ -6,6 +6,7 @@ import { CATEGORIES, splitCategory } from "@/lib/categories";
 import { formatPrice, LOW_STOCK, timeAgo } from "@/lib/format";
 import type { Medicine } from "@/lib/types";
 import { ReserveButton } from "./OfferList";
+import { pharmacyHref, productHref } from "@/lib/links";
 
 /*
  * Carte produit (page Médicaments, recherche, catalogue d'une pharmacie) :
@@ -47,7 +48,7 @@ export function ProductCard({ medicine: m, showPharmacy = true }: { medicine: Me
 
   return (
     <li className="group flex flex-col overflow-hidden rounded-[20px] border border-line/70 bg-white transition duration-200 hover:-translate-y-0.5 hover:border-brand/25 hover:shadow-[0_14px_34px_-18px_rgba(11,61,54,0.35)]">
-      <Link href={`/produits/${m.id}`} className="relative block aspect-[16/10] overflow-hidden bg-gradient-to-br from-[#f3f8ea] via-[#eef5e4] to-[#e3eedb]" tabIndex={-1} aria-hidden="true">
+      <Link href={productHref(m)} className="relative block aspect-[16/10] overflow-hidden bg-gradient-to-br from-[#f3f8ea] via-[#eef5e4] to-[#e3eedb]" tabIndex={-1} aria-hidden="true">
         {m.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element -- URL fournie par l'API (stockage Laravel)
           <img src={m.image_url} alt="" loading="lazy" className={`h-full w-full bg-white object-contain p-3 transition duration-300 group-hover:scale-[1.04] ${out ? "opacity-60 grayscale" : ""}`} />
@@ -63,13 +64,13 @@ export function ProductCard({ medicine: m, showPharmacy = true }: { medicine: Me
       </Link>
 
       <div className="flex flex-1 flex-col px-4 pt-3.5 pb-4">
-        <Link href={`/produits/${m.id}`} className="line-clamp-2 text-[15px] leading-snug font-semibold tracking-tight hover:text-brand">
+        <Link href={productHref(m)} className="line-clamp-2 text-[15px] leading-snug font-semibold tracking-tight hover:text-brand">
           {m.name}
         </Link>
         {text && <p className="mt-1 line-clamp-1 text-[13px] text-muted">{text}</p>}
 
         {showPharmacy && m.shop && (
-          <Link href={`/pharmacies/${m.shop.id}`} className="mt-2.5 inline-flex max-w-full items-center gap-1.5 self-start text-[13px] text-ink/75 hover:text-brand">
+          <Link href={pharmacyHref(m.shop)} className="mt-2.5 inline-flex max-w-full items-center gap-1.5 self-start text-[13px] text-ink/75 hover:text-brand">
             <Store size={14} className="shrink-0 text-brand/70" aria-hidden="true" />
             <span className="truncate">{m.shop.name}</span>
           </Link>

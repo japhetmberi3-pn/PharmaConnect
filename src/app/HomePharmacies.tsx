@@ -3,24 +3,20 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { useAuth } from "@/components/AuthProvider";
 import { api } from "@/lib/api";
 import { detail } from "@/lib/format";
 import type { Pharmacy } from "@/lib/types";
+import { pharmacyHref } from "@/lib/links";
 
-/** Pharmacies partenaires (la liste nécessite d'être connecté côté backend). */
+/** Pharmacies partenaires (liste publique). */
 export function HomePharmacies() {
-  const { user, ready } = useAuth();
   const [pharmacies, setPharmacies] = useState<Pharmacy[] | null>(null);
 
   useEffect(() => {
-    if (!user) return;
     api<Pharmacy[]>("/shops")
       .then(setPharmacies)
       .catch(() => setPharmacies([]));
-  }, [user]);
-
-  if (!ready || !user) return null;
+  }, []);
 
   return (
     <section>
@@ -38,7 +34,7 @@ export function HomePharmacies() {
         <ul className="panel divide-y divide-line">
           {pharmacies.slice(0, 5).map((p) => (
             <li key={p.id}>
-              <Link href={`/pharmacies/${p.id}`} className="group flex items-center gap-6 px-5 py-3.5 hover:bg-paper/70">
+              <Link href={pharmacyHref(p)} className="group flex items-center gap-6 px-5 py-3.5 hover:bg-paper/70">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{p.name}</span>
                   <span className="block truncate text-sm text-muted">{detail(p.description, "Adresse") ?? "Adresse non renseignée"}</span>
