@@ -7,15 +7,17 @@ import { ClipboardList, Store, Users, Wallet } from "lucide-react";
 import { Emails } from "./Emails";
 import { Logs } from "./Logs";
 import { AdminFeedback } from "./AdminFeedback";
+import { AdminAudit } from "./AdminAudit";
 import { BackOffice } from "@/components/BackOffice";
 import { OrderTable } from "@/components/OrderTable";
+import { ProductImage, UserAvatar } from "@/components/ProductImage";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Alert, BarChart, Dot, Empty, PageTitle, Spinner, StatStrip } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { availability, detail, formatDate, formatPrice, orderTotal, STATUS_LABEL } from "@/lib/format";
 import type { AdminDashboard, Medicine, Order, OrderStatus, Pharmacy, User } from "@/lib/types";
 
-type Tab = "stats" | "orders" | "pharmacies" | "products" | "clients" | "emails" | "feedback" | "logs";
+type Tab = "stats" | "orders" | "pharmacies" | "products" | "clients" | "emails" | "feedback" | "logs" | "audit";
 const TABS: { id: Tab; label: string }[] = [
   { id: "stats", label: "Vue d'ensemble" },
   { id: "orders", label: "Commandes" },
@@ -25,6 +27,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "emails", label: "E-mails (Gmail)" },
   { id: "feedback", label: "Retours" },
   { id: "logs", label: "Journal" },
+  { id: "audit", label: "Audit" },
 ];
 
 export function AdminHome() {
@@ -56,6 +59,7 @@ function Content() {
       {tab === "emails" && <Emails />}
       {tab === "feedback" && <AdminFeedback />}
       {tab === "logs" && <Logs />}
+      {tab === "audit" && <AdminAudit />}
     </BackOffice>
   );
 }
@@ -254,8 +258,13 @@ function Products() {
               return (
                 <tr key={m.id}>
                   <td className="td">
-                    {m.name}
-                    {isDup(m) && <span className="ml-2 text-xs text-amber-700">doublon possible</span>}
+                    <div className="flex items-center gap-3">
+                      <ProductImage src={m.image_url} alt="" className="size-9 rounded-lg" />
+                      <span>
+                        {m.name}
+                        {isDup(m) && <span className="ml-2 text-xs text-amber-700">doublon possible</span>}
+                      </span>
+                    </div>
                   </td>
                   <td className="td text-muted">{m.shop?.name ?? "—"}</td>
                   <td className="td text-right tabular-nums whitespace-nowrap">{formatPrice(m.price)}</td>
@@ -297,7 +306,7 @@ function Clients() {
         <ul className="panel divide-y divide-line text-sm">
           {list.map((u) => (
             <li key={u.id} className="flex items-center gap-4 px-4 py-3">
-              <span className="grid size-8 place-items-center rounded-full bg-paper text-xs font-semibold uppercase ring-1 ring-line">{u.name.slice(0, 1)}</span>
+              <UserAvatar user={u} className="size-8 text-xs" />
               <span className="flex-1 font-medium">{u.name}</span>
               <span className="text-muted">{u.email}</span>
             </li>

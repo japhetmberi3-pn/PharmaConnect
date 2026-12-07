@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { REFRESH_EVENT } from "@/components/Header";
@@ -62,6 +63,7 @@ function List() {
               <span className={`mt-2 size-1.5 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-brand"}`} />
               <div className="flex-1">
                 <p className={`text-[15px] ${n.read_at ? "text-muted" : ""}`}>{n.data.message}</p>
+                {n.data.type === "stock_report" && <StockSummary data={n.data} />}
                 <p className="mt-1 text-xs text-muted">
                   {timeAgo(n.created_at)}
                   {!n.read_at && (
@@ -85,6 +87,47 @@ function List() {
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+type StockLine = { product_id: number; name: string; start: number; out: number; current: number; state: string };
+
+/** Notification « État du stock » : produits qui ont baissé, avec leur stock actuel. */
+function StockSummary({ data }: { data: AppNotification["data"] }) {
+  const lines = (data.lines as StockLine[] | undefined) ?? [];
+  const tone = (state: string) =>
+    state === "Rupture" ? "bg-red-50 text-red-700" : state === "Stock faible" ? "bg-[#fbf2b8] text-[#7a5a00]" : "bg-[#e2f3e5] text-[#1e7b3a]";
+
+  return (
+    <div className="mt-3 overflow-hidden rounded-xl border border-line">
+      <table className="w-full text-[13px]">
+        <thead className="bg-paper/70 text-muted">
+          <tr>
+            <th className="px-3 py-2 text-left font-normal">Produit</th>
+            <th className="px-3 py-2 text-right font-normal">Départ</th>
+            <th className="px-3 py-2 text-right font-normal">Sorties</th>
+            <th className="px-3 py-2 text-right font-normal">Stock</th>
+            <th className="px-3 py-2 text-left font-normal">État</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {lines.map((l) => (
+            <tr key={l.product_id}>
+              <td className="px-3 py-2">{l.name}</td>
+              <td className="px-3 py-2 text-right tabular-nums text-muted">{l.start}</td>
+              <td className="px-3 py-2 text-right tabular-nums text-muted">−{l.out}</td>
+              <td className="px-3 py-2 text-right font-medium tabular-nums">{l.current}</td>
+              <td className="px-3 py-2">
+                <span className={`pill ${tone(l.state)}`}>{l.state}</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Link href="/pharmacie/catalogue" className="link block border-t border-line px-3 py-2 text-[13px]">
+        Mettre à jour mon stock →
+      </Link>
     </div>
   );
 }

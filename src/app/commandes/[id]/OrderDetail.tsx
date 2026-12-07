@@ -1,9 +1,12 @@
 "use client";
 
+import { PAYMENT_LABELS, PAYMENT_STATUS } from "@/components/PaymentChoice";
 import Link from "next/link";
+import { Printer } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { ProductImage } from "@/components/ProductImage";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Alert, Spinner, StatusBadge } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -78,8 +81,16 @@ function Detail() {
           Réservation <span className="font-mono text-muted">#{order.id}</span>
         </h1>
         <StatusBadge status={order.status} />
+        <Link href={`/commandes/${order.id}/recu`} className="btn btn-ghost ml-auto h-10 gap-2 text-sm">
+          <Printer size={16} /> Imprimer le reçu
+        </Link>
       </div>
       <p className="mt-1.5 text-[15px] text-muted">
+        {order.tracking_number && (
+          <>
+            N° de suivi <span className="font-mono font-medium text-ink">{order.tracking_number}</span> ·{" "}
+          </>
+        )}
         {formatDate(order.created_at, true)} · {order.order_type === "delivery" ? "Livraison à domicile" : "Retrait en pharmacie"}
         {pharmacies && ` · ${pharmacies}`}
       </p>
@@ -131,13 +142,16 @@ function Detail() {
               {order.items.map((i) => (
                 <tr key={i.id}>
                   <td className="td">
-                    {i.product ? (
-                      <Link href={`/produits/${i.product.id}`} className="hover:underline">
-                        {i.product.name}
-                      </Link>
-                    ) : (
-                      <span className="text-muted">Produit supprimé</span>
-                    )}
+                    <div className="flex items-center gap-3">
+                      <ProductImage src={i.product?.image_url} alt="" className="size-10 rounded-lg" />
+                      {i.product ? (
+                        <Link href={`/produits/${i.product.id}`} className="hover:underline">
+                          {i.product.name}
+                        </Link>
+                      ) : (
+                        <span className="text-muted">Produit supprimé</span>
+                      )}
+                    </div>
                   </td>
                   <td className="td text-right tabular-nums">{i.quantity}</td>
                   <td className="td text-right tabular-nums text-muted">{formatPrice(i.price)}</td>
@@ -178,6 +192,17 @@ function Detail() {
                   {formatDate(order.delivery_date)} à {order.delivery_time?.slice(0, 5)}
                 </Info>
               </>
+            )}
+            {order.payment_method && (
+              <Info label="Paiement">
+                {PAYMENT_LABELS[order.payment_method] ?? order.payment_method}
+                {order.payment_status && (
+                  <span className={`block ${order.payment_status === "paid" ? "text-[#1e7b3a]" : "text-muted"}`}>
+                    {PAYMENT_STATUS[order.payment_status] ?? order.payment_status}
+                    {order.payment_status === "paid" && order.paid_at && ` le ${formatDate(order.paid_at)}`}
+                  </span>
+                )}
+              </Info>
             )}
             {order.delivery_note && (
               <Info label="Informations">

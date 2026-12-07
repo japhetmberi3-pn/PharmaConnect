@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CategoryBar, CategoryGrid } from "@/components/CategoryGrid";
-import { OfferList } from "@/components/OfferList";
+import { ProductGrid } from "@/components/ProductCard";
 import { readHistory, SearchBar } from "@/components/SearchBar";
 import { Alert, Empty, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -139,7 +139,7 @@ export function SearchResults() {
                     )}
                   </Empty>
                 ) : (
-                  <OfferList offers={filtered} />
+                  <ProductGrid products={filtered} />
                 ))}
             </section>
           </div>

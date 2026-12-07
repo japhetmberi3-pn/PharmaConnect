@@ -2,13 +2,26 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Minus, Plus } from "lucide-react";
+import { ImagePicker } from "@/components/ImagePicker";
+import { ProductImage } from "@/components/ProductImage";
 import { Alert, Dot, Empty, Field, PageTitle, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { CATEGORIES, joinCategory, splitCategory } from "@/lib/categories";
 import { availability, formatPrice, LOW_STOCK, timeAgo } from "@/lib/format";
 import type { Medicine } from "@/lib/types";
 
-type Draft = { id?: number; name: string; category: string; description: string; price: string; stock: string };
+type Draft = {
+  id?: number;
+  name: string;
+  category: string;
+  description: string;
+  price: string;
+  stock: string;
+  /** Photo actuelle (serveur), nouvelle photo choisie, ou retrait demandé. */
+  imageUrl?: string | null;
+  imageFile?: File | null;
+  removeImage?: boolean;
+};
 const EMPTY: Draft = { name: "", category: "", description: "", price: "", stock: "" };
 type View = "all" | "low" | "out";
 
@@ -33,8 +46,17 @@ export function Catalogue() {
     setError(null);
     const body = { name: draft.name, description: joinCategory(draft.category, draft.description), price: Number(draft.price), stock: Number(draft.stock) };
     try {
+      const id = draft.id ?? (await api<{ product: Medicine }>("/products", "POST", body)).product.id;
       if (draft.id) await api(`/products/${draft.id}`, "PUT", body);
-      else await api("/products", "POST", body);
+
+      // Photo : envoyée après l'enregistrement du produit (il faut son id).
+      if (draft.imageFile) {
+        const form = new FormData();
+        form.append("image", draft.imageFile);
+        await api(`/products/${id}/image`, "POST", form);
+      } else if (draft.removeImage && draft.imageUrl) {
+        await api(`/products/${id}/image`, "DELETE");
+      }
       setDraft(null);
       load();
     } catch (err) {
@@ -97,6 +119,15 @@ export function Catalogue() {
       {draft && (
         <form onSubmit={save} className="panel mb-8 p-5">
           <h2 className="mb-4 text-sm font-medium">{draft.id ? "Modifier le produit" : "Nouveau produit"}</h2>
+          <div className="mb-5">
+            <ImagePicker
+              label="Photo du produit"
+              current={draft.removeImage ? null : draft.imageUrl}
+              busy={saving}
+              onPick={(file) => setDraft((d) => d && { ...d, imageFile: file, removeImage: false })}
+              onRemove={() => setDraft((d) => d && { ...d, imageFile: null, removeImage: true })}
+            />
+          </div>
           <div className="grid gap-4 sm:grid-cols-[1fr_140px_120px]">
             <Field label="Nom, dosage, forme">
               <input required autoFocus value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className="input" />
@@ -179,8 +210,13 @@ export function Catalogue() {
                   return (
                     <tr key={m.id} className={draft?.id === m.id ? "bg-brand-soft/40" : ""}>
                       <td className="td max-w-md">
-                        <p className="font-medium">{m.name}</p>
-                        <p className="truncate text-xs text-muted">{[splitCategory(m.description).category, splitCategory(m.description).text].filter(Boolean).join(" · ")}</p>
+                        <div className="flex items-center gap-3">
+                          <ProductImage src={m.image_url} alt="" className="size-11 rounded-lg" />
+                          <div className="min-w-0">
+                            <p className="font-medium">{m.name}</p>
+                            <p className="truncate text-xs text-muted">{[splitCategory(m.description).category, splitCategory(m.description).text].filter(Boolean).join(" · ")}</p>
+                          </div>
+                        </div>
                       </td>
                       <td className="td text-right tabular-nums whitespace-nowrap">{formatPrice(m.price)}</td>
                       <td className="td">
@@ -202,7 +238,7 @@ export function Catalogue() {
                         <button
                           onClick={() => {
                             const { category, text } = splitCategory(m.description);
-                            setDraft({ id: m.id, name: m.name, category: category ?? "", description: text, price: String(Number(m.price)), stock: String(m.stock) });
+                            setDraft({ id: m.id, name: m.name, category: category ?? "", description: text, price: String(Number(m.price)), stock: String(m.stock), imageUrl: m.image_url ?? null });
                           }}
                           className="btn btn-ghost h-8 px-2.5"
                         >

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { OfferList } from "@/components/OfferList";
+import { ProductGrid } from "@/components/ProductCard";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Alert, Empty, Section, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -83,7 +83,7 @@ function Detail() {
         title={`Catalogue · ${pharmacy.products?.length ?? 0}`}
         action={<input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Chercher dans ce catalogue" className="input w-64" />}
       >
-        {products.length === 0 ? <Empty title="Aucun produit" /> : <OfferList offers={products} showPharmacy={false} />}
+        {products.length === 0 ? <Empty title="Aucun produit" /> : <ProductGrid products={products} showPharmacy={false} />}
       </Section>
     </div>
   );

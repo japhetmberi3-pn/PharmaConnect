@@ -78,14 +78,16 @@ export async function api<T>(path: string, method: Method = "GET", body?: unknow
   const headers: Record<string, string> = { Accept: "application/json", "X-App": APP_ID };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData (envoi de fichier) : le navigateur pose lui-même le Content-Type multipart.
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, `Impossible de joindre le serveur (${API_URL}). Vérifiez que le backend est démarré sur ce port.`);

@@ -10,6 +10,8 @@ export interface User {
   email: string;
   role: Role;
   profile_photo?: string | null;
+  /** URL publique de la photo de profil (null : initiale affichée). */
+  profile_photo_url?: string | null;
   created_at?: string;
 }
 
@@ -31,6 +33,8 @@ export interface Medicine {
   description: string | null;
   price: string | number;
   stock: number;
+  /** URL publique de la photo du produit (null : pictogramme). */
+  image_url?: string | null;
   created_at: string;
   updated_at: string;
   user?: User;
@@ -58,7 +62,12 @@ export interface Order {
   id: number;
   user_id: number;
   status: OrderStatus;
+  /** N° de suivi (ex. PC-2612-K7M4XQ), imprimé sur le reçu. */
+  tracking_number: string | null;
   order_type: "purchase" | "delivery";
+  payment_method?: string;
+  payment_status?: "pending" | "paid" | "refunded";
+  paid_at?: string | null;
   recipient_name: string | null;
   phone: string | null;
   city: string | null;
@@ -72,6 +81,15 @@ export interface Order {
   updated_at: string;
   user?: User;
   items: OrderItem[];
+}
+
+/** Mode de paiement proposé au client (GET /payment-methods?all=1). */
+export interface PaymentMethodOption {
+  code: string;
+  name: string;
+  description: string | null;
+  enabled: boolean;
+  coming_soon: boolean;
 }
 
 export interface CartItem {
@@ -158,6 +176,27 @@ export interface Review {
   product_id?: number;
   user?: { id: number; name: string };
   product?: { id: number; name: string; shop_id: number | null; shop?: { id: number; name: string } | null } | null;
+}
+
+export type AuditEvent = "created" | "updated" | "deleted";
+
+/** Entrée du journal d'audit (AuditLog côté backend). */
+export interface AuditLog {
+  id: number;
+  user_id: number | null;
+  actor_name: string | null;
+  actor_email: string | null;
+  actor_role: string | null;
+  event: AuditEvent;
+  auditable_type: string;
+  auditable_id: number;
+  auditable_label: string | null;
+  old_values: Record<string, unknown> | null;
+  new_values: Record<string, unknown> | null;
+  ip: string | null;
+  user_agent: string | null;
+  url: string | null;
+  created_at: string;
 }
 
 export type FeedbackType = "suggestion" | "bug" | "plainte" | "compliment" | "autre";

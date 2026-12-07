@@ -13,11 +13,14 @@ import {
   Menu,
   MessageCircle,
   MessageSquareHeart,
+  CircleUserRound,
+  Printer,
   Package,
   PanelLeftClose,
   Pill,
   ScrollText,
   Search,
+  ShieldCheck,
   ShoppingBag,
   Star,
   Store,
@@ -27,6 +30,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { Header, REFRESH_EVENT } from "./Header";
+import { UserAvatar } from "./ProductImage";
 import { Logo } from "./Logo";
 import { api } from "@/lib/api";
 import { isPharmacist, ROLE_LABEL } from "@/lib/format";
@@ -44,11 +48,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!user) {
     return (
       <>
-        <Suspense fallback={<div className="h-16 border-b border-line bg-white" />}>
-          <Header />
-        </Suspense>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10">{children}</main>
-        <footer className="border-t border-line bg-white">
+        <div className="print:hidden">
+          <Suspense fallback={<div className="h-16 border-b border-line bg-white" />}>
+            <Header />
+          </Suspense>
+        </div>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 print:max-w-none print:p-0">{children}</main>
+        <footer className="border-t border-line bg-white print:hidden">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-6 text-sm text-muted">
             <nav className="flex gap-5">
               <Link href="/recherche" className="hover:text-ink">Médicaments</Link>
@@ -86,6 +92,8 @@ function navFor(user: User, c: Counts): { label: string; items: Item[] }[] {
     { href: "/avis", label: user.role === "admin" ? "Avis et évaluations" : user.role === "client" ? "Mes avis" : "Avis clients", icon: Star },
   ];
   const feedback: Item = { href: "/retours", label: "Donner un retour", icon: MessageSquareHeart };
+  const profile: Item = { href: "/profil", label: "Mon profil", icon: CircleUserRound };
+  const receipts: Item = { href: "/recus", label: "Imprimer un reçu", icon: Printer };
 
   if (user.role === "admin") {
     const tab = (key: string): Item["match"] => (p, t) => p === "/admin" && (t ?? "stats") === key;
@@ -103,7 +111,7 @@ function navFor(user: User, c: Counts): { label: string; items: Item[] }[] {
           { href: "/admin?tab=pharmacies", label: "Pharmacies", icon: Store, match: tab("pharmacies") },
           { href: "/admin?tab=products", label: "Catalogue", icon: Package, match: tab("products") },
           { href: "/admin?tab=clients", label: "Clients", icon: Users, match: tab("clients") },
-          { href: "/recherche", label: "Médicaments", icon: Pill },
+          { href: "/produits", label: "Médicaments", icon: Pill },
         ],
       },
       {
@@ -112,11 +120,16 @@ function navFor(user: User, c: Counts): { label: string; items: Item[] }[] {
           { href: "/admin?tab=emails", label: "E-mails (Gmail)", icon: Mail, match: tab("emails") },
           ...common,
           { href: "/admin?tab=feedback", label: "Retours utilisateurs", icon: MessageSquareHeart, count: c.feedback, match: tab("feedback") },
+          receipts,
+          profile,
         ],
       },
       {
         label: "Système",
-        items: [{ href: "/admin?tab=logs", label: "Journal d'activité", icon: ScrollText, match: tab("logs") }],
+        items: [
+          { href: "/admin?tab=audit", label: "Journal d'audit", icon: ShieldCheck, match: tab("audit") },
+          { href: "/admin?tab=logs", label: "Journal d'activité", icon: ScrollText, match: tab("logs") },
+        ],
       },
     ];
   }
@@ -133,9 +146,9 @@ function navFor(user: User, c: Counts): { label: string; items: Item[] }[] {
       },
       {
         label: "Réseau",
-        items: [{ href: "/pharmacies", label: "Pharmacies", icon: Store }, { href: "/recherche", label: "Médicaments", icon: Pill }],
+        items: [{ href: "/pharmacies", label: "Pharmacies", icon: Store }, { href: "/produits", label: "Médicaments", icon: Pill }],
       },
-      { label: "Communication", items: [...common, feedback] },
+      { label: "Communication", items: [...common, profile, feedback, receipts] },
     ];
   }
 
@@ -144,7 +157,7 @@ function navFor(user: User, c: Counts): { label: string; items: Item[] }[] {
       label: "Santé",
       items: [
         { href: "/", label: "Accueil", icon: LayoutGrid },
-        { href: "/recherche", label: "Médicaments", icon: Search },
+        { href: "/produits", label: "Médicaments", icon: Search },
         { href: "/pharmacies", label: "Pharmacies", icon: Store },
       ],
     },
@@ -155,7 +168,7 @@ function navFor(user: User, c: Counts): { label: string; items: Item[] }[] {
         { href: "/commandes", label: "Mes réservations", icon: ClipboardList },
       ],
     },
-    { label: "Communication", items: [...common, feedback] },
+    { label: "Communication", items: [...common, profile, feedback, receipts] },
   ];
 }
 
@@ -293,9 +306,9 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-1 gap-6 p-3 sm:p-5 lg:p-6">
+    <div className="mx-auto flex w-full max-w-[1600px] flex-1 gap-6 p-3 sm:p-5 lg:p-6 print:block print:max-w-none print:p-0">
       {/* Barre latérale : fixe sur grand écran, tiroir sur mobile */}
-      <div className="sticky top-6 hidden h-[calc(100vh-48px)] lg:block">{sidebar}</div>
+      <div className="sticky top-6 hidden h-[calc(100vh-48px)] lg:block print:hidden">{sidebar}</div>
       {open && (
         <div className="fixed inset-0 z-50 flex bg-black/40 p-3 lg:hidden" onClick={() => setOpen(false)}>
           <div onClick={(e) => e.stopPropagation()}>{sidebar}</div>
@@ -303,7 +316,7 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
       )}
 
       <div className="flex min-w-0 flex-1 flex-col gap-6">
-        <header className="flex flex-wrap items-center gap-4 rounded-3xl bg-white px-5 py-4 sm:px-7">
+        <header className="flex flex-wrap items-center gap-4 rounded-3xl bg-white px-5 py-4 sm:px-7 print:hidden">
           <button onClick={() => setOpen(true)} className="grid size-11 place-items-center rounded-full border border-line lg:hidden" aria-label="Ouvrir le menu">
             <Menu size={20} />
           </button>
@@ -336,7 +349,7 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
 
           <details ref={menuRef} className="relative">
             <summary className="flex cursor-pointer list-none items-center gap-3 rounded-full border border-line py-1 pr-4 pl-1 hover:bg-paper [&::-webkit-details-marker]:hidden">
-              <span className="grid size-10 place-items-center rounded-full bg-brand text-sm font-semibold text-lime uppercase">{user.name.slice(0, 1)}</span>
+              <UserAvatar user={user} />
               <span className="hidden leading-tight sm:block">
                 <span className="block max-w-36 truncate text-sm font-medium">{user.name}</span>
                 <span className="block text-xs text-muted">{ROLE_LABEL[user.role]}</span>
@@ -349,6 +362,7 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
                 <p className="truncate text-xs text-muted">{user.email}</p>
               </div>
               <div className="my-1 h-px bg-line" />
+              <Link href="/profil" className="block rounded-xl px-3 py-2 text-sm hover:bg-paper">Mon profil</Link>
               <Link href="/messages" className="block rounded-xl px-3 py-2 text-sm hover:bg-paper">Messagerie</Link>
               <Link href="/notifications" className="block rounded-xl px-3 py-2 text-sm hover:bg-paper">Notifications</Link>
               <button onClick={signOut} className="w-full cursor-pointer rounded-xl px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50">
@@ -360,7 +374,7 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
 
         <main className="min-w-0 flex-1">{children}</main>
 
-        <footer className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white px-7 py-5 text-[13px] text-muted">
+        <footer className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white px-7 py-5 text-[13px] text-muted print:hidden">
           <span>© 2026 PharmaConnect · Congo-Brazzaville</span>
           <nav className="flex flex-wrap gap-5" aria-label="Liens du pied de page">
             <Link href="/recherche" className="hover:text-ink">Médicaments</Link>

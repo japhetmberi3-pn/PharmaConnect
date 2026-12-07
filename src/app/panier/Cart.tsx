@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Minus, Plus, X } from "lucide-react";
 import { REFRESH_EVENT } from "@/components/Header";
+import { PaymentChoice } from "@/components/PaymentChoice";
+import { ProductImage } from "@/components/ProductImage";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Alert, Empty, Field, PageTitle, Segmented, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { formatPrice, orderTotal } from "@/lib/format";
 import type { CartItem, Order, Pharmacy } from "@/lib/types";
-
-const PAYMENT_METHODS = ["Espèces au retrait", "MTN Mobile Money", "Airtel Money"];
 
 export function Cart() {
   return (
@@ -106,7 +106,7 @@ function PharmacyGroup({
   const router = useRouter();
   const today = new Date().toISOString().slice(0, 10);
   const [mode, setMode] = useState<"purchase" | "delivery">("purchase");
-  const [payment, setPayment] = useState(PAYMENT_METHODS[0]);
+  const [payment, setPayment] = useState("");
   const [prescription, setPrescription] = useState(false);
   const [form, setForm] = useState({
     recipient_name: "",
@@ -129,10 +129,8 @@ function PharmacyGroup({
     e.preventDefault();
     setSending(true);
     setError(null);
-    // Le backend n'a pas encore de champs pour le paiement et l'ordonnance :
-    // ces informations sont transmises à la pharmacie dans la note de commande.
+    // Le backend n'a pas encore de champ pour l'ordonnance : elle est signalée dans la note.
     const note = [
-      `Paiement souhaité : ${payment}`,
       prescription ? "Ordonnance : le client la présentera au pharmacien." : null,
       form.note || null,
     ]
@@ -142,7 +140,8 @@ function PharmacyGroup({
     const body: Record<string, unknown> = {
       items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
       order_type: mode,
-      delivery_note: note,
+      payment_method: payment || null,
+      delivery_note: note || null,
     };
     if (mode === "delivery") {
       Object.assign(body, {
@@ -175,6 +174,7 @@ function PharmacyGroup({
           <ul className="divide-y divide-line">
             {items.map((i) => (
               <li key={i.id} className="flex items-center gap-4 px-5 py-4">
+                <ProductImage src={i.product.image_url} alt="" className="size-12 rounded-xl" />
                 <div className="min-w-0 flex-1">
                   <Link href={`/produits/${i.product.id}`} className="font-medium hover:underline">
                     {i.product.name}
@@ -256,13 +256,7 @@ function PharmacyGroup({
           </div>
         )}
 
-        <Field label="Paiement">
-          <select value={payment} onChange={(e) => setPayment(e.target.value)} className="input">
-            {PAYMENT_METHODS.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-        </Field>
+        <PaymentChoice name={`payment-${name}`} value={payment} onChange={setPayment} />
 
         <label className="flex cursor-pointer items-start gap-2.5 text-sm">
           <input type="checkbox" checked={prescription} onChange={(e) => setPrescription(e.target.checked)} className="mt-0.5 accent-brand" />
@@ -274,7 +268,7 @@ function PharmacyGroup({
         </Field>
 
         {error && <Alert>{error}</Alert>}
-        <button disabled={sending} className="btn btn-primary h-10 w-full">
+        <button disabled={sending || !payment} className="btn btn-primary h-10 w-full">
           {sending ? "Envoi…" : "Envoyer la demande"}
         </button>
       </form>

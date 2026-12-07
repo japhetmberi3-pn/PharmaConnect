@@ -45,7 +45,7 @@ export function Header() {
     };
   }, [user, pathname, tick]);
 
-  const links: { href: string; label: string }[] = [{ href: "/recherche", label: "Médicaments" }];
+  const links: { href: string; label: string }[] = [{ href: "/produits", label: "Médicaments" }];
   if (user) links.push({ href: "/pharmacies", label: "Pharmacies" });
   if (user?.role === "client") links.push({ href: "/commandes", label: "Mes réservations" });
   if (isPharmacist(user?.role)) links.push({ href: "/pharmacie", label: "Ma pharmacie" });

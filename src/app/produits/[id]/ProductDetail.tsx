@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Star } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { OfferList } from "@/components/OfferList";
+import { ProductImage } from "@/components/ProductImage";
 import { Alert, Section, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { CATEGORIES, splitCategory } from "@/lib/categories";
@@ -46,13 +47,18 @@ export function ProductDetail() {
         ← Recherche
       </Link>
 
-      <h1 className="mt-4 text-[28px] leading-tight font-semibold tracking-tight">{medicine.name}</h1>
-      {category && (
-        <Link href={`/recherche?cat=${category.slug}`} className="mt-3 inline-block rounded bg-black/[0.05] px-2 py-0.5 text-sm hover:bg-black/[0.08]">
-          {category.label}
-        </Link>
-      )}
-      {description && <p className="mt-3 max-w-2xl text-[15px] leading-relaxed whitespace-pre-line text-muted">{description}</p>}
+      <div className="mt-4 flex flex-col gap-6 sm:flex-row sm:items-start">
+        <ProductImage src={medicine.image_url} alt={medicine.name} className="aspect-square w-full max-w-[220px] rounded-2xl sm:w-[200px]" />
+        <div className="min-w-0">
+          <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{medicine.name}</h1>
+          {category && (
+            <Link href={`/recherche?cat=${category.slug}`} className="mt-3 inline-block rounded bg-black/[0.05] px-2 py-0.5 text-sm hover:bg-black/[0.08]">
+              {category.label}
+            </Link>
+          )}
+          {description && <p className="mt-3 max-w-2xl text-[15px] leading-relaxed whitespace-pre-line text-muted">{description}</p>}
+        </div>
+      </div>
 
       <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-3 border-y border-line py-4 text-sm">
         <div>
