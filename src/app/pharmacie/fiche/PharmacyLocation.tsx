@@ -7,8 +7,7 @@ import { LocationPicker } from "@/components/maps/LocationPicker";
 import { Alert, PageTitle, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { detail } from "@/lib/format";
-import { positionOf } from "@/lib/geo";
-import type { LatLngLiteral } from "@/lib/gmaps";
+import { positionOf, type LatLngLiteral } from "@/lib/geo";
 import { pharmacyHref } from "@/lib/links";
 import type { Pharmacy } from "@/lib/types";
 

@@ -3,31 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import {
-  Bell,
-  ChevronDown,
-  ClipboardList,
-  LayoutGrid,
-  LogOut,
-  Mail,
-  Menu,
-  MessageCircle,
-  MessageSquareHeart,
-  CircleUserRound,
-  Printer,
-  Package,
-  PanelLeftClose,
-  Pill,
-  ScrollText,
-  Search,
-  ShieldCheck,
-  ShoppingBag,
-  Star,
-  Store,
-  Users,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { BadgeCheck, Bell, ChevronDown, CircleUserRound, ClipboardList, LayoutGrid, LifeBuoy, LogOut, Mail, MapPin, Menu, MessageCircle, MessageSquareHeart, Package, Pill, Printer, ScrollText, Search, ShieldCheck, ShoppingBag, Star, Store, Users, X, type LucideIcon } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { Header, REFRESH_EVENT } from "./Header";
 import { UserAvatar } from "./ProductImage";
@@ -35,6 +11,8 @@ import { Logo } from "./Logo";
 import { api } from "@/lib/api";
 import { isPharmacist, ROLE_LABEL } from "@/lib/format";
 import type { CartItem, User } from "@/lib/types";
+import { MaintenanceGate, SiteBanner } from "./SiteChrome";
+import { SiteFooter } from "./SiteFooter";
 
 /**
  * Mise en page générale.
@@ -48,23 +26,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!user) {
     return (
       <>
+        <SiteBanner />
         <div className="print:hidden">
           <Suspense fallback={<div className="h-16 border-b border-line bg-white" />}>
             <Header />
           </Suspense>
         </div>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 print:max-w-none print:p-0">{children}</main>
-        <footer className="border-t border-line bg-white print:hidden">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-6 text-sm text-muted">
-            <nav className="flex gap-5">
-              <Link href="/recherche" className="hover:text-ink">Médicaments</Link>
-              <Link href="/connexion" className="hover:text-ink">Connexion</Link>
-              <Link href="/inscription?role=vendeur" className="hover:text-ink">Inscrire ma pharmacie</Link>
-              <Link href="/retours" className="hover:text-ink">Donner un retour</Link>
-            </nav>
-            <span>© 2026 PharmaConnect · Congo-Brazzaville</span>
-          </div>
-        </footer>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 print:max-w-none print:p-0">
+          <MaintenanceGate>{children}</MaintenanceGate>
+        </main>
+        <SiteFooter />
       </>
     );
   }
@@ -90,6 +61,7 @@ function navFor(user: User, c: Counts): { label: string; items: Item[] }[] {
     { href: "/messages", label: "Messagerie", icon: MessageCircle, count: c.msg },
     { href: "/notifications", label: "Notifications", icon: Bell, count: c.notif },
     { href: "/avis", label: user.role === "admin" ? "Avis et évaluations" : user.role === "client" ? "Mes avis" : "Avis clients", icon: Star },
+    { href: "/assistance", label: "Assistance", icon: LifeBuoy },
   ];
   const feedback: Item = { href: "/retours", label: "Donner un retour", icon: MessageSquareHeart };
   const profile: Item = { href: "/profil", label: "Mon profil", icon: CircleUserRound };
@@ -142,13 +114,14 @@ function navFor(user: User, c: Counts): { label: string; items: Item[] }[] {
           { href: "/pharmacie", label: "Tableau de bord", icon: LayoutGrid },
           { href: "/pharmacie/commandes", label: "Demandes", icon: ClipboardList, count: c.pending },
           { href: "/pharmacie/catalogue", label: "Catalogue et stocks", icon: Package },
+          { href: "/pharmacie/abonnement", label: "Mon abonnement", icon: BadgeCheck },
         ],
       },
       {
         label: "Réseau",
         items: [{ href: "/pharmacies", label: "Pharmacies", icon: Store }, { href: "/produits", label: "Médicaments", icon: Pill }],
       },
-      { label: "Communication", items: [...common, profile, feedback, receipts] },
+      { label: "Communication", items: [...common, profile, feedback, receipts, { href: "/pharmacie/fiche", label: "Position sur la carte", icon: MapPin }] },
     ];
   }
 
@@ -258,7 +231,6 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
         <button onClick={() => setOpen(false)} className="grid size-9 place-items-center rounded-lg text-white/80 hover:bg-white/10 lg:hidden" aria-label="Fermer le menu">
           <X size={20} />
         </button>
-        <PanelLeftClose size={20} className="hidden text-white/70 lg:block" aria-hidden />
       </div>
 
       <nav aria-label="Modules" className="flex flex-col">
@@ -306,85 +278,82 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-1 gap-6 p-3 sm:p-5 lg:p-6 print:block print:max-w-none print:p-0">
-      {/* Barre latérale : fixe sur grand écran, tiroir sur mobile */}
-      <div className="sticky top-6 hidden h-[calc(100vh-48px)] lg:block print:hidden">{sidebar}</div>
-      {open && (
-        <div className="fixed inset-0 z-50 flex bg-black/40 p-3 lg:hidden" onClick={() => setOpen(false)}>
-          <div onClick={(e) => e.stopPropagation()}>{sidebar}</div>
-        </div>
-      )}
-
-      <div className="flex min-w-0 flex-1 flex-col gap-6">
-        <header className="flex flex-wrap items-center gap-4 rounded-3xl bg-white px-5 py-4 sm:px-7 print:hidden">
-          <button onClick={() => setOpen(true)} className="grid size-11 place-items-center rounded-full border border-line lg:hidden" aria-label="Ouvrir le menu">
-            <Menu size={20} />
-          </button>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[22px] font-semibold tracking-tight">{title}</h1>
-            <p className="truncate text-sm text-muted">Bonjour {firstName}, voici votre activité aujourd&apos;hui.</p>
+    <>
+      <SiteBanner />
+      <div className="mx-auto flex w-full max-w-[1600px] flex-1 gap-6 p-3 sm:p-5 lg:p-6 print:block print:max-w-none print:p-0">
+        {/* Barre latérale : fixe sur grand écran, tiroir sur mobile */}
+        <div className="sticky top-6 hidden h-[calc(100vh-48px)] lg:block print:hidden">{sidebar}</div>
+        {open && (
+          <div className="fixed inset-0 z-50 flex bg-black/40 p-3 lg:hidden" onClick={() => setOpen(false)}>
+            <div onClick={(e) => e.stopPropagation()}>{sidebar}</div>
           </div>
+        )}
 
-          <form
-            role="search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
-              if (q) router.push(`/recherche?q=${encodeURIComponent(q)}`);
-            }}
-            className="relative hidden md:block"
-          >
-            <Search size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" />
-            <input name="q" placeholder="Rechercher un médicament…" aria-label="Rechercher un médicament" className="h-12 w-72 rounded-full border border-line bg-white pr-4 pl-11 text-sm focus:border-brand/60 focus:outline-none xl:w-80" />
-          </form>
-
-          <Link href="/messages" aria-label={`Messagerie${counts.msg ? `, ${counts.msg} non lu(s)` : ""}`} className="relative grid size-12 place-items-center rounded-full border border-line hover:bg-paper">
-            <MessageCircle size={20} strokeWidth={1.8} />
-            {counts.msg > 0 && <span className="absolute top-3 right-3 size-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
-          </Link>
-          <Link href="/notifications" aria-label={`Notifications${counts.notif ? `, ${counts.notif} non lue(s)` : ""}`} className="relative grid size-12 place-items-center rounded-full border border-line hover:bg-paper">
-            <Bell size={20} strokeWidth={1.8} />
-            {counts.notif > 0 && <span className="absolute top-3 right-3.5 size-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
-          </Link>
-
-          <details ref={menuRef} className="relative">
-            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-full border border-line py-1 pr-4 pl-1 hover:bg-paper [&::-webkit-details-marker]:hidden">
-              <UserAvatar user={user} />
-              <span className="hidden leading-tight sm:block">
-                <span className="block max-w-36 truncate text-sm font-medium">{user.name}</span>
-                <span className="block text-xs text-muted">{ROLE_LABEL[user.role]}</span>
-              </span>
-              <ChevronDown size={16} className="text-muted" />
-            </summary>
-            <div className="absolute right-0 z-30 mt-2 w-64 rounded-2xl border border-line bg-white p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.1)]">
-              <div className="px-3 py-2.5">
-                <p className="truncate text-sm font-medium">{user.name}</p>
-                <p className="truncate text-xs text-muted">{user.email}</p>
-              </div>
-              <div className="my-1 h-px bg-line" />
-              <Link href="/profil" className="block rounded-xl px-3 py-2 text-sm hover:bg-paper">Mon profil</Link>
-              <Link href="/messages" className="block rounded-xl px-3 py-2 text-sm hover:bg-paper">Messagerie</Link>
-              <Link href="/notifications" className="block rounded-xl px-3 py-2 text-sm hover:bg-paper">Notifications</Link>
-              <button onClick={signOut} className="w-full cursor-pointer rounded-xl px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50">
-                Se déconnecter
-              </button>
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+          <header className="flex items-center gap-3 rounded-3xl bg-white px-4 py-3 sm:gap-4 sm:px-7 sm:py-4 print:hidden">
+            <button onClick={() => setOpen(true)} className="grid size-11 shrink-0 place-items-center rounded-full border border-line lg:hidden" aria-label="Ouvrir le menu">
+              <Menu size={20} />
+            </button>
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-[19px] font-semibold tracking-tight sm:text-[22px]">{title}</h1>
+              <p className="hidden truncate text-sm text-muted sm:block">Bonjour {firstName}, voici votre activité aujourd&apos;hui.</p>
             </div>
-          </details>
-        </header>
 
-        <main className="min-w-0 flex-1">{children}</main>
+            <form
+              role="search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+                if (q) router.push(`/recherche?q=${encodeURIComponent(q)}`);
+              }}
+              className="relative hidden md:block"
+            >
+              <Search size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" />
+              <input name="q" placeholder="Rechercher un médicament…" aria-label="Rechercher un médicament" className="h-12 w-72 rounded-full border border-line bg-white pr-4 pl-11 text-sm focus:border-brand/60 focus:outline-none xl:w-80" />
+            </form>
 
-        <footer className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white px-7 py-5 text-[13px] text-muted print:hidden">
-          <span>© 2026 PharmaConnect · Congo-Brazzaville</span>
-          <nav className="flex flex-wrap gap-5" aria-label="Liens du pied de page">
-            <Link href="/recherche" className="hover:text-ink">Médicaments</Link>
-            <Link href="/pharmacies" className="hover:text-ink">Pharmacies</Link>
-            <Link href="/messages" className="hover:text-ink">Support</Link>
-            <Link href="/retours" className="hover:text-ink">Donner un retour</Link>
-          </nav>
-          <span>Réservation en ligne · retrait en pharmacie</span>
-        </footer>
+            <Link href="/messages" aria-label={`Messagerie${counts.msg ? `, ${counts.msg} non lu(s)` : ""}`} className="relative hidden size-12 place-items-center rounded-full border border-line hover:bg-paper sm:grid">
+              <MessageCircle size={20} strokeWidth={1.8} />
+              {counts.msg > 0 && <span className="absolute top-3 right-3 size-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
+            </Link>
+            <Link href="/notifications" aria-label={`Notifications${counts.notif ? `, ${counts.notif} non lue(s)` : ""}`} className="relative grid size-11 place-items-center rounded-full border border-line hover:bg-paper sm:size-12">
+              <Bell size={20} strokeWidth={1.8} />
+              {counts.notif > 0 && <span className="absolute top-3 right-3.5 size-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
+            </Link>
+
+            <details ref={menuRef} className="relative">
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-full border border-line py-1 pr-4 pl-1 hover:bg-paper [&::-webkit-details-marker]:hidden">
+                <UserAvatar user={user} />
+                <span className="hidden leading-tight sm:block">
+                  <span className="block max-w-36 truncate text-sm font-medium">{user.name}</span>
+                  <span className="block text-xs text-muted">{ROLE_LABEL[user.role]}</span>
+                </span>
+                <ChevronDown size={16} className="text-muted" />
+              </summary>
+              <div className="absolute right-0 z-30 mt-2 w-64 rounded-2xl border border-line bg-white p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.1)]">
+                <div className="px-3 py-2.5">
+                  <p className="truncate text-sm font-medium">{user.name}</p>
+                  <p className="truncate text-xs text-muted">{user.email}</p>
+                </div>
+                <div className="my-1 h-px bg-line" />
+                <Link href="/profil" className="block rounded-xl px-3 py-2 text-sm hover:bg-paper">Mon profil</Link>
+                <Link href="/messages" className="block rounded-xl px-3 py-2 text-sm hover:bg-paper">Messagerie</Link>
+                <Link href="/notifications" className="block rounded-xl px-3 py-2 text-sm hover:bg-paper">Notifications</Link>
+                <button onClick={signOut} className="w-full cursor-pointer rounded-xl px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50">
+                  Se déconnecter
+                </button>
+              </div>
+            </details>
+          </header>
+
+          <main className="min-w-0 flex-1">{user.role === "client" ? <MaintenanceGate>{children}</MaintenanceGate> : children}</main>
+        </div>
       </div>
-    </div>
+
+      {/* Pied de page sur toute la largeur, sous le menu et le contenu. */}
+      <div className="mt-6">
+        <SiteFooter />
+      </div>
+    </>
   );
 }

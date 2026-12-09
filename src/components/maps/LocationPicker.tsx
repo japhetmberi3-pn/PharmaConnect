@@ -1,24 +1,28 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Map as LMap, Marker } from "leaflet";
 import { Crosshair, Search } from "lucide-react";
-import { BRAZZAVILLE } from "@/lib/geo";
-import { MAP_ID, useGoogleMaps, type GLatLng, type GMap, type GMarker, type LatLngLiteral } from "@/lib/gmaps";
-import { MapStatus } from "./MapStatus";
+import { api, errorMessage } from "@/lib/api";
+import { BRAZZAVILLE, type LatLngLiteral } from "@/lib/geo";
+import { ATTRIBUTION, pinIcon, TILES, useLeaflet } from "@/lib/leaflet";
 
 const round = (v: number) => Math.round(v * 1e7) / 1e7;
+type Found = { label: string; latitude: number; longitude: number };
 
 /**
  * Choix de la position de la pharmacie : clic sur la carte, repère à faire glisser,
  * « Ma position » (GPS du téléphone, idéal depuis la pharmacie) ou recherche de l'adresse.
  */
 export function LocationPicker({ value, onChange, address }: { value: LatLngLiteral | null; onChange: (v: LatLngLiteral) => void; address?: string | null }) {
-  const state = useGoogleMaps();
+  const L = useLeaflet();
   const el = useRef<HTMLDivElement>(null);
-  const map = useRef<GMap | null>(null);
-  const marker = useRef<GMarker | null>(null);
+  const map = useRef<LMap | null>(null);
+  const marker = useRef<Marker | null>(null);
   const change = useRef(onChange);
+  const initial = useRef(value);
   const [query, setQuery] = useState(address ?? "");
+  const [found, setFound] = useState<Found[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -26,37 +30,41 @@ export function LocationPicker({ value, onChange, address }: { value: LatLngLite
     change.current = onChange;
   });
 
-  // Création de la carte (une fois).
+  // Carte + repère déplaçable (créés une fois).
   useEffect(() => {
-    if (state.status !== "ready" || !el.current || map.current) return;
-    const g = state.google.maps;
-    const m = new g.Map(el.current, { center: value ?? BRAZZAVILLE, zoom: value ? 17 : 13, mapId: MAP_ID, streetViewControl: false, mapTypeControl: true, clickableIcons: false });
-    const mk = new g.marker.AdvancedMarkerElement({ map: value ? m : null, position: value, gmpDraggable: true, title: "Votre pharmacie" });
-    mk.addListener("dragend", () => {
-      const p = mk.position;
-      if (!p) return;
-      // Selon la version de l'API : objet LatLng (méthodes) ou littéral { lat, lng }.
-      const lit = typeof p.lat === "function" ? { lat: (p as GLatLng).lat(), lng: (p as GLatLng).lng() } : (p as LatLngLiteral);
-      change.current({ lat: round(lit.lat), lng: round(lit.lng) });
+    if (!L || !el.current || map.current) return;
+    const start = initial.current ?? BRAZZAVILLE;
+    const m = L.map(el.current, { center: [start.lat, start.lng], zoom: initial.current ? 17 : 13, zoomSnap: 0.5, wheelPxPerZoomLevel: 90 });
+    L.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(m);
+    const mk = L.marker([start.lat, start.lng], { icon: pinIcon(L), draggable: true, title: "Votre pharmacie", alt: "Votre pharmacie" });
+    if (initial.current) mk.addTo(m);
+    mk.on("dragend", () => {
+      const p = mk.getLatLng();
+      change.current({ lat: round(p.lat), lng: round(p.lng) });
     });
-    m.addListener("click", (e) => {
-      if (e.latLng) change.current({ lat: round(e.latLng.lat()), lng: round(e.latLng.lng()) });
-    });
+    m.on("click", (e) => change.current({ lat: round(e.latlng.lat), lng: round(e.latlng.lng) }));
     map.current = m;
     marker.current = mk;
-  }, [state, value]);
+    const resize = new ResizeObserver(() => m.invalidateSize());
+    resize.observe(el.current);
+    return () => {
+      resize.disconnect();
+      m.remove();
+      map.current = null;
+      marker.current = null;
+    };
+  }, [L]);
 
   // Le repère suit la valeur (clic, GPS, recherche).
   useEffect(() => {
-    if (!marker.current || !map.current || !value) return;
-    marker.current.position = value;
-    marker.current.map = map.current;
-  }, [value]);
+    if (!map.current || !marker.current || !value) return;
+    marker.current.setLatLng([value.lat, value.lng]);
+    if (!map.current.hasLayer(marker.current)) marker.current.addTo(map.current);
+  }, [value, L]);
 
   const moveTo = (p: LatLngLiteral, zoom = 17) => {
     onChange({ lat: round(p.lat), lng: round(p.lng) });
-    map.current?.panTo(p);
-    map.current?.setZoom(zoom);
+    map.current?.setView([p.lat, p.lng], zoom);
   };
 
   const locate = () => {
@@ -79,23 +87,29 @@ export function LocationPicker({ value, onChange, address }: { value: LatLngLite
 
   const search = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (state.status !== "ready" || !query.trim()) return;
+    if (query.trim().length < 3) return;
     setBusy(true);
     setMessage(null);
+    setFound([]);
     try {
-      const { results } = await new state.google.maps.Geocoder().geocode({ address: query, region: "cg", componentRestrictions: { country: "CG" } });
-      if (!results.length) throw new Error();
-      const loc = results[0].geometry.location;
-      moveTo({ lat: loc.lat(), lng: loc.lng() }, 16);
-      setMessage(`Trouvé : ${results[0].formatted_address}. Vérifiez et faites glisser le repère sur l’entrée exacte.`);
-    } catch {
-      setMessage("Adresse introuvable. Essayez avec le quartier et la ville, ou placez le repère à la main.");
+      const results = await api<Found[]>(`/geocode?q=${encodeURIComponent(query.trim())}`);
+      if (!results.length) {
+        setMessage("Adresse introuvable. Essayez avec le quartier et la ville, ou placez le repère à la main.");
+      } else {
+        pick(results[0]);
+        setFound(results.slice(1));
+      }
+    } catch (err) {
+      setMessage(errorMessage(err));
     } finally {
       setBusy(false);
     }
   };
 
-  if (state.status !== "ready") return <MapStatus state={state} className="h-[380px]" />;
+  const pick = (r: Found) => {
+    moveTo({ lat: r.latitude, lng: r.longitude }, 16);
+    setMessage(`Trouvé : ${r.label}. Vérifiez et faites glisser le repère sur l’entrée exacte.`);
+  };
 
   return (
     <div className="space-y-3">
@@ -110,8 +124,24 @@ export function LocationPicker({ value, onChange, address }: { value: LatLngLite
           <Crosshair size={16} /> Ma position
         </button>
       </div>
-      <div ref={el} className="h-[380px] overflow-hidden rounded-[20px]" role="application" aria-label="Carte : cliquez pour placer votre pharmacie" />
+      <div className="relative h-[380px] overflow-hidden rounded-[20px] bg-black/[0.04]">
+        <div ref={el} className="absolute inset-0" role="application" aria-label="Carte : cliquez pour placer votre pharmacie" />
+      </div>
       <p className="text-xs text-muted">{message ?? "Cliquez sur la carte ou faites glisser le repère jusqu’à l’entrée de la pharmacie."}</p>
+      {found.length > 0 && (
+        <div className="text-xs">
+          <p className="mb-1 text-muted">Autres résultats :</p>
+          <ul className="space-y-1">
+            {found.map((r) => (
+              <li key={`${r.latitude},${r.longitude}`}>
+                <button type="button" className="link text-left" onClick={() => pick(r)}>
+                  {r.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

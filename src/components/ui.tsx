@@ -112,7 +112,7 @@ export function StatStrip({ items }: { items: Stat[] }) {
             )}
             <div className="min-w-0">
               <p className="text-[15px] text-ink/75">{s.label}</p>
-              <p className="mt-0.5 truncate text-[28px] leading-tight font-semibold tracking-tight tabular-nums">{s.value}</p>
+              <p className="mt-0.5 text-[22px] leading-tight font-semibold tracking-tight break-words tabular-nums xl:text-[26px]">{s.value}</p>
               {s.hint && <p className="mt-0.5 text-xs text-muted">{s.hint}</p>}
             </div>
           </div>

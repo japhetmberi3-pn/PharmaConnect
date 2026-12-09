@@ -7,17 +7,20 @@ import { OrderTable } from "@/components/OrderTable";
 import { Alert, BarChart, Dot, PageTitle, Section, Spinner, StatStrip } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { formatPrice, LOW_STOCK } from "@/lib/format";
-import type { Medicine, Order, PharmacyDashboard } from "@/lib/types";
+import type { Medicine, Order, Pharmacy, PharmacyDashboard } from "@/lib/types";
+import { CertificationProgress } from "@/components/CertificationProgress";
 
 export function PharmacyHome() {
   const [stats, setStats] = useState<PharmacyDashboard | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [lowStock, setLowStock] = useState<Medicine[]>([]);
+  const [shop, setShop] = useState<Pharmacy | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([api<PharmacyDashboard>("/seller/dashboard"), api<Order[]>("/orders"), api<Medicine[]>("/products")])
-      .then(([s, o, p]) => {
+    Promise.all([api<PharmacyDashboard>("/seller/dashboard"), api<Order[]>("/orders"), api<Medicine[]>("/products"), api<Pharmacy>("/shop").catch(() => null)])
+      .then(([s, o, p, shop]) => {
+        setShop(shop);
         setStats(s);
         setOrders(o);
         setLowStock(p.filter((m) => m.stock <= LOW_STOCK).sort((a, b) => a.stock - b.stock));
@@ -33,6 +36,12 @@ export function PharmacyHome() {
   return (
     <div>
       <PageTitle title="Tableau de bord" />
+
+      {shop && (
+        <div className="mb-6">
+          <CertificationProgress certifiedAt={shop.certified_at} onSale={(shop.products ?? []).filter((m) => !m.archived_at).length} threshold={shop.certification_threshold ?? 50} />
+        </div>
+      )}
 
       <StatStrip
         items={[

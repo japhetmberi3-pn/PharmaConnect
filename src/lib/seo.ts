@@ -38,6 +38,18 @@ export async function getPharmacy(id: number) {
   return get<Pharmacy>(`/shops/${id}`);
 }
 
+export async function getPage(slug: string) {
+  "use cache";
+  cacheLife("minutes");
+  return get<{ slug: string; title: string; body: string | null; updated_at: string }>(`/pages/${encodeURIComponent(slug)}`);
+}
+
+export async function getSiteContent() {
+  "use cache";
+  cacheLife("minutes");
+  return get<{ pages: { slug: string; title: string }[]; faq: { slug: string; title: string; body: string | null }[] }>("/site");
+}
+
 export async function getSitemapEntries() {
   "use cache";
   cacheLife("hours");
@@ -121,6 +133,7 @@ export function pharmacyJsonLd(p: Pharmacy) {
       url: seo.url,
       description: seo.description,
       ...(seo.phone ? { telephone: seo.phone } : {}),
+      ...(p.certified_at ? { award: "Pharmacie certifiée PharmaConnect" } : {}),
       ...(p.latitude != null && p.longitude != null ? { geo: { "@type": "GeoCoordinates", latitude: Number(p.latitude), longitude: Number(p.longitude) }, hasMap: `https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}` } : {}),
       address: {
         "@type": "PostalAddress",

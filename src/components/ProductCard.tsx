@@ -7,6 +7,7 @@ import { formatPrice, LOW_STOCK, timeAgo } from "@/lib/format";
 import type { Medicine } from "@/lib/types";
 import { ReserveButton } from "./OfferList";
 import { pharmacyHref, productHref } from "@/lib/links";
+import { CertifiedBadge } from "./CertifiedBadge";
 
 /*
  * Carte produit (page Médicaments, recherche, catalogue d'une pharmacie) :
@@ -73,6 +74,7 @@ export function ProductCard({ medicine: m, showPharmacy = true }: { medicine: Me
           <Link href={pharmacyHref(m.shop)} className="mt-2.5 inline-flex max-w-full items-center gap-1.5 self-start text-[13px] text-ink/75 hover:text-brand">
             <Store size={14} className="shrink-0 text-brand/70" aria-hidden="true" />
             <span className="truncate">{m.shop.name}</span>
+            <CertifiedBadge certifiedAt={m.shop.certified_at} compact />
           </Link>
         )}
 

@@ -46,11 +46,12 @@ export function Header() {
   }, [user, pathname, tick]);
 
   const links: { href: string; label: string }[] = [{ href: "/produits", label: "Médicaments" }];
-  if (user) links.push({ href: "/pharmacies", label: "Pharmacies" });
+  links.push({ href: "/pharmacies", label: "Pharmacies" });
   if (user?.role === "client") links.push({ href: "/commandes", label: "Mes réservations" });
   if (isPharmacist(user?.role)) links.push({ href: "/pharmacie", label: "Ma pharmacie" });
   if (user?.role === "admin") links.push({ href: "/admin", label: "Administration" });
   if (user) links.push({ href: "/messages", label: "Messagerie" });
+  links.push({ href: "/assistance", label: "Assistance" });
   links.push({ href: "/retours", label: "Votre avis" });
 
   const navLink = (l: { href: string; label: string }) => {
@@ -145,7 +146,7 @@ export function Header() {
       </div>
 
       {links.length > 0 && (
-        <nav className="flex h-10 gap-5 overflow-x-auto border-t border-line px-5 md:hidden">{links.map(navLink)}</nav>
+        <nav className="flex h-10 gap-5 overflow-x-auto border-t border-line px-5 whitespace-nowrap [scrollbar-width:none] md:hidden">{links.map(navLink)}</nav>
       )}
     </header>
   );

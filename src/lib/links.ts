@@ -27,3 +27,17 @@ export function idFromParam(param: string | undefined | null): number | null {
   const m = /^(\d+)(?:-|$)/.exec(param ?? "");
   return m ? Number(m[1]) : null;
 }
+
+/**
+ * Adresse de retour après connexion (?next=…) : uniquement une page de ce site.
+ * Refuse les liens vers un autre site (//pirate.com, /\\pirate.com, https://…, javascript:…).
+ */
+export function safeNext(next: string | null, origin: string): string | null {
+  if (!next || !next.startsWith("/")) return null;
+  try {
+    const url = new URL(next, origin);
+    return url.origin === origin ? `${url.pathname}${url.search}${url.hash}` : null;
+  } catch {
+    return null;
+  }
+}

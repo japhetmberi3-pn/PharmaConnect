@@ -20,6 +20,10 @@ export interface Pharmacy {
   user_id: number;
   name: string;
   description: string | null;
+  /** Certification PharmaConnect (à partir de 50 produits en vente). */
+  certified_at?: string | null;
+  /** Seuil de certification (fiche de sa propre pharmacie). */
+  certification_threshold?: number;
   /** Position GPS (null : pas encore placée sur la carte). */
   latitude?: number | null;
   longitude?: number | null;
@@ -48,6 +52,8 @@ export interface Medicine {
   laboratory?: string | null;
   barcode?: string | null;
   prescription_required?: boolean;
+  /** Produit retiré de la vente. */
+  archived_at?: string | null;
   created_at: string;
   updated_at: string;
   user?: User;

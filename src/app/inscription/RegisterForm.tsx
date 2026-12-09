@@ -8,6 +8,7 @@ import { GoogleButton, OrDivider } from "@/components/GoogleButton";
 import { Alert, Field } from "@/components/ui";
 import { ApiError, errorMessage } from "@/lib/api";
 import type { Role } from "@/lib/types";
+import { useSiteInfo } from "@/lib/site";
 
 const ROLES: { value: Role; title: string }[] = [
   { value: "client", title: "Client" },
@@ -18,6 +19,8 @@ export function RegisterForm() {
   const { register } = useAuth();
   const router = useRouter();
   const [role, setRole] = useState<Role>(useSearchParams().get("role") === "vendeur" ? "vendeur" : "client");
+  const site = useSiteInfo();
+  const closed = site && site.settings.client_registration_open === false && site.settings.pharmacy_registration_open === false;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,6 +43,17 @@ export function RegisterForm() {
     }
   }
 
+  if (closed) {
+    return (
+      <div className="mx-auto max-w-[420px] py-6">
+        <h1 className="text-2xl font-semibold tracking-tight">Créer un compte</h1>
+        <div className="mt-6">
+          <Alert tone="info">Les inscriptions sont momentanément fermées. Revenez bientôt ou contactez le support.</Alert>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-[420px] py-6">
       <h1 className="text-2xl font-semibold tracking-tight">Créer un compte</h1>
@@ -47,7 +61,7 @@ export function RegisterForm() {
       <form onSubmit={submit} className="mt-8 space-y-4">
         <fieldset className="panel divide-y divide-line overflow-hidden">
           <legend className="sr-only">Type de compte</legend>
-          {ROLES.map((r) => (
+          {ROLES.filter((r) => (r.value === "vendeur" ? site?.settings.pharmacy_registration_open !== false : site?.settings.client_registration_open !== false)).map((r) => (
             <label key={r.value} className={`flex cursor-pointer items-center gap-3 px-4 py-3 ${role === r.value ? "bg-brand-soft/40" : "hover:bg-paper/60"}`}>
               <input type="radio" name="role" checked={role === r.value} onChange={() => setRole(r.value)} className="accent-brand" />
               <span className="text-sm font-medium">{r.title}</span>

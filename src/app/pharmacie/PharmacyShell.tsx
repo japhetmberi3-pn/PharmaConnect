@@ -47,6 +47,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         { label: "Tableau de bord", href: "/pharmacie", active: pathname === "/pharmacie" },
         { label: "Demandes", href: "/pharmacie/commandes", active: pathname === "/pharmacie/commandes", count: pending },
         { label: "Catalogue et stocks", href: "/pharmacie/catalogue", active: pathname === "/pharmacie/catalogue" },
+        { label: "Mon abonnement", href: "/pharmacie/abonnement", active: pathname === "/pharmacie/abonnement" },
         { label: "Position sur la carte", href: "/pharmacie/fiche", active: pathname === "/pharmacie/fiche" },
         { label: "Fiche publique", href: pharmacyHref(pharmacy), active: false },
       ]}

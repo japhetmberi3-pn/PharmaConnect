@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Cartes OpenStreetMap (Leaflet). */
+@import "leaflet/dist/leaflet.css";
 
 @theme inline {
   --font-sans: var(--font-poppins);
@@ -92,4 +94,36 @@ body {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+}
+
+/* Repère PharmaConnect sur les cartes (pas d'image : icône dessinée en CSS). */
+.pc-pin {
+  width: 30px;
+  height: 30px;
+  border-radius: 50% 50% 50% 0;
+  background: var(--color-brand);
+  border: 3px solid #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+  transform: rotate(-45deg);
+  display: grid;
+  place-items: center;
+}
+.pc-pin::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-lime);
+}
+.pc-me {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #1a73e8;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 3px rgb(26 115 232 / 0.3);
+}
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 0;
 }

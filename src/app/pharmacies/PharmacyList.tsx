@@ -9,8 +9,8 @@ import type { Pharmacy } from "@/lib/types";
 import { pharmacyHref } from "@/lib/links";
 import { LocateFixed, Map as MapIcon } from "lucide-react";
 import { PharmaciesMap } from "@/components/maps/PharmaciesMap";
-import { formatDistance } from "@/lib/geo";
-import type { LatLngLiteral } from "@/lib/gmaps";
+import { formatDistance, type LatLngLiteral } from "@/lib/geo";
+import { CertifiedBadge } from "@/components/CertifiedBadge";
 
 export function PharmacyList() {
   return <List />;
@@ -96,7 +96,9 @@ function List() {
             {list.map((p) => (
               <li key={p.id}>
                 <Link href={pharmacyHref(p)} className={`grid py-1 text-sm hover:bg-paper/70 md:py-0 ${COLS}`}>
-                  <span className="td font-medium">{p.name}</span>
+                  <span className="td flex items-center gap-1.5 font-medium">
+                    {p.name} <CertifiedBadge certifiedAt={p.certified_at} compact />
+                  </span>
                   <span className="td truncate text-muted">{detail(p.description, "Adresse") ?? "—"}</span>
                   <span className="td tabular-nums text-muted">{detail(p.description, "Téléphone") ?? "—"}</span>
                   <span className="td tabular-nums text-muted md:text-right">

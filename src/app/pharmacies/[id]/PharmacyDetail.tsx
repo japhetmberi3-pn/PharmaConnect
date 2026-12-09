@@ -11,8 +11,9 @@ import { parseDetails } from "@/lib/format";
 import type { Pharmacy } from "@/lib/types";
 import { idFromParam } from "@/lib/links";
 import { Navigation } from "lucide-react";
-import { PharmaciesMap } from "@/components/maps/PharmaciesMap";
+import { RouteMap } from "@/components/maps/RouteMap";
 import { directionsUrl, positionOf } from "@/lib/geo";
+import { CertifiedBadge } from "@/components/CertifiedBadge";
 
 /** `initial` : fiche déjà lue par le serveur (affichage immédiat, contenu visible des moteurs). */
 export function PharmacyDetail({ initial = null }: { initial?: Pharmacy | null }) {
@@ -55,6 +56,11 @@ function Detail({ initial }: { initial: Pharmacy | null }) {
         <div>
           <p className="eyebrow">Pharmacie partenaire</p>
           <h1 className="mt-2 text-[28px] leading-tight font-semibold tracking-tight">{pharmacy.name}</h1>
+          {pharmacy.certified_at && (
+            <div className="mt-2">
+              <CertifiedBadge certifiedAt={pharmacy.certified_at} />
+            </div>
+          )}
           {text && <p className="mt-3 max-w-2xl text-[15px] leading-relaxed whitespace-pre-line text-muted">{text}</p>}
         </div>
         <div className="panel self-start">
@@ -85,11 +91,24 @@ function Detail({ initial }: { initial: Pharmacy | null }) {
         </div>
       </div>
 
-      {positionOf(pharmacy) && (
-        <Section title="Plan d’accès">
-          <PharmaciesMap pharmacies={[pharmacy]} zoom={16} className="h-[320px]" />
-        </Section>
-      )}
+      <Section title="Plan d’accès et itinéraire">
+        {positionOf(pharmacy) ? (
+          <RouteMap pharmacy={pharmacy} />
+        ) : (
+          <div className="panel flex flex-wrap items-center gap-x-4 gap-y-2 p-5 text-sm">
+            <span className="text-muted">Cette pharmacie n’a pas encore indiqué sa position sur la carte : l’itinéraire pas à pas sera disponible dès qu’elle l’aura fait.</span>
+            {user?.id === pharmacy.user_id ? (
+              <Link href="/pharmacie/fiche" className="btn btn-primary">
+                Placer ma pharmacie sur la carte
+              </Link>
+            ) : (
+              <a href={directionsUrl(pharmacy)} target="_blank" rel="noopener noreferrer" className="link">
+                Chercher l’adresse dans Google Maps
+              </a>
+            )}
+          </div>
+        )}
+      </Section>
 
       <Section
         title={`Catalogue · ${pharmacy.products?.length ?? 0}`}

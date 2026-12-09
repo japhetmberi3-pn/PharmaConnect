@@ -2,30 +2,23 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { homeFor, useAuth } from "@/components/AuthProvider";
 import { GoogleButton, OrDivider } from "@/components/GoogleButton";
+import { Loader2 } from "lucide-react";
 import { Alert, Field } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { useHydrated } from "@/lib/hooks";
+import { safeNext } from "@/lib/links";
 
 /**
  * Chemin de retour après connexion, seulement s'il reste sur ce site (anti redirection ouverte).
  * On résout l'URL comme le navigateur : « //site.com » ou « /\site.com » (le « \ » vaut « / »)
  * mènent ailleurs et sont refusés.
  */
-export function safeNext(next: string | null): string | null {
-  if (!next || !next.startsWith("/")) return null;
-  try {
-    const url = new URL(next, window.location.origin);
-    return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : null;
-  } catch {
-    return null;
-  }
-}
 
 export function LoginForm() {
-  const { login } = useAuth();
+  const { login, user, ready } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next");
@@ -37,17 +30,31 @@ export function LoginForm() {
   const hydrated = useHydrated();
   const googleError = hydrated ? params.get("google_error") : null;
 
+  // Connecté (connexion réussie ou déjà connecté) : on quitte la page de connexion.
+  // « replace » : le bouton « retour » ne ramène pas sur le formulaire.
+  useEffect(() => {
+    if (ready && user) router.replace(safeNext(next, window.location.origin) ?? homeFor(user.role));
+  }, [ready, user, next, router]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
     try {
-      const user = await login(email, password);
-      router.push(safeNext(next) ?? homeFor(user.role));
+      await login(email, password); // la redirection est faite par l'effet ci-dessus
     } catch (err) {
       setError(errorMessage(err));
       setLoading(false);
     }
+  }
+
+  if (!ready || user) {
+    return (
+      <div className="mx-auto grid max-w-[380px] place-items-center gap-3 py-24 text-center" role="status" aria-live="polite">
+        <Loader2 size={28} className="animate-spin text-brand" aria-hidden />
+        <p className="text-sm text-muted">{user ? "Connexion réussie, ouverture de votre espace…" : "Chargement…"}</p>
+      </div>
+    );
   }
 
   return (

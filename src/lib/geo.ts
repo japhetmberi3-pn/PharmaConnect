@@ -1,6 +1,7 @@
 import { detail } from "./format";
-import type { LatLngLiteral } from "./gmaps";
 import type { Pharmacy } from "./types";
+
+export type LatLngLiteral = { lat: number; lng: number };
 
 /** Centre de Brazzaville, vue par défaut des cartes. */
 export const BRAZZAVILLE: LatLngLiteral = { lat: -4.2634, lng: 15.2429 };

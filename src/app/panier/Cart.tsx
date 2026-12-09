@@ -13,6 +13,7 @@ import { api, errorMessage } from "@/lib/api";
 import { formatPrice, orderTotal } from "@/lib/format";
 import type { CartItem, Order, Pharmacy } from "@/lib/types";
 import { productHref } from "@/lib/links";
+import { useSiteInfo } from "@/lib/site";
 
 export function Cart() {
   return (
@@ -107,6 +108,10 @@ function PharmacyGroup({
   const router = useRouter();
   const today = new Date().toISOString().slice(0, 10);
   const [mode, setMode] = useState<"purchase" | "delivery">("purchase");
+  const site = useSiteInfo();
+  const deliveryEnabled = site?.settings.delivery_enabled ?? true;
+  const minimum = site?.settings.min_order_amount ?? 0;
+  const maxQty = site?.settings.max_quantity_per_item ?? 999;
   const [payment, setPayment] = useState("");
   const [prescription, setPrescription] = useState(false);
   const [form, setForm] = useState({
@@ -189,7 +194,7 @@ function PharmacyGroup({
                   <span className="w-7 text-center tabular-nums text-sm">{i.quantity}</span>
                   <button
                     onClick={() => onQty(i, i.quantity + 1)}
-                    disabled={i.quantity >= i.product.stock}
+                    disabled={i.quantity >= Math.min(i.product.stock, maxQty)}
                     className="grid size-8 cursor-pointer place-items-center text-muted hover:text-ink disabled:opacity-30"
                     aria-label="Augmenter"
                   >
@@ -211,14 +216,19 @@ function PharmacyGroup({
       </div>
 
       <form onSubmit={send} className="panel space-y-5 self-start p-5">
-        <Segmented
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "purchase", label: "Retrait" },
-            { value: "delivery", label: "Livraison" },
-          ]}
-        />
+        {deliveryEnabled ? (
+          <Segmented
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "purchase", label: "Retrait" },
+              { value: "delivery", label: "Livraison" },
+            ]}
+          />
+        ) : (
+          <p className="text-sm text-muted">Retrait en pharmacie (la livraison n’est pas proposée pour le moment).</p>
+        )}
+        {minimum > 0 && total < minimum && <p className="text-sm text-amber-800">Montant minimum d’une commande : {formatPrice(minimum)}.</p>}
 
         {mode === "delivery" && (
           <div className="grid grid-cols-2 gap-3">
