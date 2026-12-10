@@ -1,8 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Clock, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Clock, Pill, Search } from "lucide-react";
+import { api } from "@/lib/api";
+import { formatPrice } from "@/lib/format";
+import { productHref } from "@/lib/links";
+import type { Medicine } from "@/lib/types";
 
 const HISTORY_KEY = "pharma_connect_search_history";
 
@@ -24,6 +28,24 @@ export function SearchBar({ initial = "", large = false }: { initial?: string; l
   const [q, setQ] = useState(initial);
   const [history, setHistory] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
+  const [found, setFound] = useState<{ q: string; items: Medicine[] } | null>(null);
+  const term = q.trim();
+
+  // Suggestions en direct : vrais médicaments des pharmacies, après une courte pause de frappe.
+  useEffect(() => {
+    if (term.length < 2) return;
+    const t = setTimeout(() => {
+      api<{ data: Medicine[] }>(`/products/browse?q=${encodeURIComponent(term)}&per_page=6`)
+        .then((r) => setFound({ q: term, items: r.data }))
+        .catch(() => setFound({ q: term, items: [] }));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [term]);
+
+  // Un même médicament n'apparaît qu'une fois (les autres pharmacies sont sur sa fiche).
+  const live = term.length >= 2 && found?.q === term
+    ? found.items.filter((m, i, all) => all.findIndex((x) => x.name.toLowerCase() === m.name.toLowerCase() && x.dosage === m.dosage) === i).slice(0, 5)
+    : [];
 
   function go(value: string) {
     const v = value.trim();
@@ -34,7 +56,7 @@ export function SearchBar({ initial = "", large = false }: { initial?: string; l
   }
 
   // Suggestions : recherches précédentes qui commencent par la saisie.
-  const suggestions = history.filter((h) => h.toLowerCase().includes(q.trim().toLowerCase()) && h !== q).slice(0, 5);
+  const suggestions = history.filter((h) => h.toLowerCase().includes(term.toLowerCase()) && h !== q).slice(0, live.length ? 2 : 5);
 
   return (
     <form
@@ -54,12 +76,35 @@ export function SearchBar({ initial = "", large = false }: { initial?: string; l
             setOpen(true);
           }}
           onBlur={() => setOpen(false)}
-          placeholder="Nom du médicament ou substance active"
+          placeholder={large ? "Paracétamol, Coartem, amoxicilline…" : "Médicament ou substance active"}
           aria-label="Rechercher un médicament"
           className={`input pl-10 ${large ? "h-12 text-base" : "h-10"}`}
         />
-        {open && suggestions.length > 0 && (
-          <ul className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-line bg-white py-1 shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
+        {open && (suggestions.length > 0 || live.length > 0) && (
+          <ul className="absolute inset-x-0 top-full z-30 mt-1.5 overflow-hidden rounded-2xl border border-line bg-white py-1.5 text-ink shadow-[0_14px_34px_-12px_rgba(0,0,0,0.25)]">
+            {live.map((m) => (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pushHistory(m.name);
+                    setOpen(false);
+                    router.push(productHref(m));
+                  }}
+                  className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left hover:bg-paper"
+                >
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand"><Pill size={15} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{m.name}{m.dosage ? ` ${m.dosage}` : ""}</span>
+                    <span className="block truncate text-xs text-muted">
+                      {m.comparison && m.comparison.pharmacies > 1 ? `${m.comparison.pharmacies} pharmacies` : m.shop?.name}
+                      {m.comparison && m.comparison.in_stock > 0 ? ` · dès ${formatPrice(m.comparison.min_price)}` : m.stock > 0 ? ` · ${formatPrice(m.price)}` : " · en rupture"}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
             {suggestions.map((s) => (
               <li key={s}>
                 <button
@@ -69,7 +114,7 @@ export function SearchBar({ initial = "", large = false }: { initial?: string; l
                     setQ(s);
                     go(s);
                   }}
-                  className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2 text-left text-sm hover:bg-paper"
+                  className="flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-sm hover:bg-paper"
                 >
                   <Clock size={14} className="text-muted" /> {s}
                 </button>
@@ -78,7 +123,11 @@ export function SearchBar({ initial = "", large = false }: { initial?: string; l
           </ul>
         )}
       </div>
-      <button className={`btn btn-primary ${large ? "h-12 px-6 text-[15px]" : "h-10"}`}>Rechercher</button>
+      {/* Accueil (fond vert) : bouton citron ; sur téléphone, simple loupe pour laisser la place à la saisie. */}
+      <button aria-label="Rechercher" className={`btn shrink-0 ${large ? "btn-lime h-12 px-4 text-[15px] sm:px-6" : "btn-primary h-10"}`}>
+        {large && <Search size={18} className="sm:hidden" aria-hidden="true" />}
+        <span className={large ? "hidden sm:inline" : ""}>Rechercher</span>
+      </button>
     </form>
   );
 }

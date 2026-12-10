@@ -58,6 +58,8 @@ export interface Medicine {
   updated_at: string;
   user?: User;
   shop?: Pharmacy | null;
+  /** Même médicament dans les autres pharmacies (listes /products/browse). */
+  comparison?: { pharmacies: number; in_stock: number; min_price: number } | null;
 }
 
 export type OrderStatus =

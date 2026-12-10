@@ -8,6 +8,8 @@ export type SiteInfo = {
   pages: { slug: string; title: string }[];
   faq: { slug: string; title: string; body: string | null }[];
   banner: { title: string; body: string | null } | null;
+  /** Images du carrousel de l'accueil (Contenus → Images de l'accueil). */
+  slides: SiteSlide[];
   settings: {
     platform_name?: string;
     platform_tagline?: string | null;
@@ -32,6 +34,22 @@ export type SiteInfo = {
   };
 };
 
+export type SiteSlide = { title: string; body: string | null; image_url: string; link: string | null };
+
+/** Réponse incomplète ou d'une ancienne version du backend : valeurs par défaut, le site ne plante pas. */
+export function normalizeSite(d: unknown): SiteInfo | null {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+  const x = d as Partial<SiteInfo>;
+  const list = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+  return {
+    pages: list(x.pages),
+    faq: list(x.faq),
+    banner: x.banner ?? null,
+    slides: list<SiteSlide>(x.slides).filter((s) => !!s && typeof s.image_url === "string" && s.image_url !== "" && typeof s.title === "string"),
+    settings: x.settings && typeof x.settings === "object" ? x.settings : {},
+  };
+}
+
 let cache: Promise<SiteInfo | null> | null = null;
 
 /** Chargé une fois par visite (pied de page, bandeau, page Assistance). */
@@ -39,9 +57,8 @@ export function useSiteInfo(): SiteInfo | null {
   const [info, setInfo] = useState<SiteInfo | null>(null);
   useEffect(() => {
     let alive = true;
-    // Réponse incomplète (ancienne version du backend, proxy…) : valeurs par défaut, le site ne plante pas.
-    cache ??= api<Partial<SiteInfo> | null>("/site")
-      .then((d) => (d && typeof d === "object" ? { pages: d.pages ?? [], faq: d.faq ?? [], banner: d.banner ?? null, settings: d.settings ?? {} } : null))
+    cache ??= api<unknown>("/site")
+      .then(normalizeSite)
       .catch(() => null);
     cache.then((d) => alive && setInfo(d));
     return () => {

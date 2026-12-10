@@ -4,12 +4,14 @@ import { CATEGORIES } from "@/lib/categories";
 /** Grille des catégories, séparées par des filets. */
 export function CategoryGrid() {
   return (
-    <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3 lg:grid-cols-6">
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
       {CATEGORIES.map(({ slug, label, icon: Icon }) => (
-        <li key={slug} className="bg-white">
-          <Link href={`/recherche?cat=${slug}`} className="group flex h-full flex-col gap-6 p-4 transition-colors hover:bg-paper">
-            <Icon size={20} strokeWidth={1.5} className="text-muted transition-colors group-hover:text-brand" />
-            <span className="text-sm font-medium">{label}</span>
+        <li key={slug}>
+          <Link href={`/recherche?cat=${slug}`} className="group flex h-full items-center gap-3 rounded-2xl bg-white p-3.5 ring-1 ring-line/60 transition hover:-translate-y-0.5 hover:ring-brand/30 lg:flex-col lg:items-start lg:gap-4 lg:p-4">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand transition-colors group-hover:bg-brand group-hover:text-lime">
+              <Icon size={19} strokeWidth={1.8} />
+            </span>
+            <span className="text-[13px] leading-snug font-medium sm:text-sm">{label}</span>
           </Link>
         </li>
       ))}

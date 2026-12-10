@@ -3,16 +3,25 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Star } from "lucide-react";
+import { BadgeCheck, FileText, LocateFixed, Star } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
-import { OfferList } from "@/components/OfferList";
+import { ReserveButton } from "@/components/OfferList";
+import { OpenBadge } from "@/components/OpenBadge";
 import { ProductImage } from "@/components/ProductImage";
-import { Alert, Section, Spinner } from "@/components/ui";
+import { Alert, Dot, Section, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { CATEGORIES, splitCategory } from "@/lib/categories";
-import { formatDate, formatPrice } from "@/lib/format";
-import type { Medicine, Review } from "@/lib/types";
-import { idFromParam, productHref } from "@/lib/links";
+import { availability, detail, formatDate, formatPrice, timeAgo } from "@/lib/format";
+import { directionsUrl, formatDistance } from "@/lib/geo";
+import { usePosition } from "@/lib/usePosition";
+import type { Medicine, Pharmacy, Review } from "@/lib/types";
+import { idFromParam, pharmacyHref, productHref } from "@/lib/links";
+
+type Offer = Medicine & {
+  shop: (Pharmacy & { certified?: boolean }) | null;
+  distance_km: number | null;
+};
+type Comparison = { offers: Offer[]; summary: { pharmacies: number; in_stock: number; min_price: number | null; max_price: number | null } };
 
 /** `initial` : fiche déjà lue par le serveur (affichage immédiat, contenu visible des moteurs). */
 export function ProductDetail({ initial = null }: { initial?: Medicine | null }) {
@@ -20,22 +29,22 @@ export function ProductDetail({ initial = null }: { initial?: Medicine | null })
   const id = idFromParam(params.id);
   const { user } = useAuth();
   const [medicine, setMedicine] = useState<Medicine | null>(initial?.id === id ? initial : null);
-  // Avant la comparaison avec les autres pharmacies : au moins l'offre de cette fiche.
-  const [offers, setOffers] = useState<Medicine[]>(initial?.id === id && initial ? [initial] : []);
   const [error, setError] = useState<string | null>(null);
+  const [sort, setSort] = useState<"price" | "distance">("price");
+  const geo = usePosition();
+  const [comparison, setComparison] = useState<Comparison | null>(null);
 
   useEffect(() => {
-    if (id === null) return;
-    (initial?.id === id ? Promise.resolve(initial) : api<Medicine>(`/products/${id}`))
-      .then(async (m) => {
-        setMedicine(m);
-        // Même médicament dans les autres pharmacies, pour comparer les prix.
-        const list = await api<Medicine[]>(`/products/search?q=${encodeURIComponent(m.name)}`).catch(() => [m]);
-        const all = list.some((o) => o.id === m.id) ? list : [m, ...list];
-        setOffers(all.sort((a, b) => Number(a.price) - Number(b.price)));
-      })
-      .catch((e) => setError(errorMessage(e)));
+    if (id === null || initial?.id === id) return;
+    api<Medicine>(`/products/${id}`).then(setMedicine).catch((e) => setError(errorMessage(e)));
   }, [id, initial]);
+
+  // Même médicament dans toutes les pharmacies : prix, stock, ouverture, distance.
+  useEffect(() => {
+    if (id === null) return;
+    const where = geo.position ? `?lat=${geo.position.lat}&lng=${geo.position.lng}&sort=${sort}` : "";
+    api<Comparison>(`/products/${id}/offers${where}`).then(setComparison).catch(() => setComparison(null));
+  }, [id, geo.position, sort]);
 
   if (id === null) return <Alert>Médicament introuvable.</Alert>;
   if (error) return <Alert>{error}</Alert>;
@@ -44,52 +53,157 @@ export function ProductDetail({ initial = null }: { initial?: Medicine | null })
   const split = splitCategory(medicine.description);
   const category = CATEGORIES.find((c) => c.label === split.category);
   const description = split.text;
-  const inStock = offers.filter((o) => o.stock > 0);
-  const prices = inStock.map((o) => Number(o.price));
+  const offers = comparison?.offers ?? [];
+  const summary = comparison?.summary;
+  const best = offers.find((o) => o.stock > 0) ?? null;
+  const facts = ([
+    ["Substance active (DCI)", medicine.dci],
+    ["Dosage", medicine.dosage],
+    ["Forme", medicine.form],
+    ["Conditionnement", medicine.packaging],
+    ["Laboratoire", medicine.laboratory],
+  ] as const).filter(([, v]) => v);
+
+  const nearest = () => {
+    setSort("distance");
+    if (!geo.position) geo.locate();
+  };
 
   return (
-    <div className="max-w-4xl">
-      <Link href={`/recherche?q=${encodeURIComponent(medicine.name)}`} className="text-sm text-muted hover:text-ink">
-        ← Recherche
-      </Link>
+    <div>
+      <nav className="text-sm text-muted" aria-label="Fil d’Ariane">
+        <Link href="/produits" className="hover:text-ink">Médicaments</Link>
+        {category && (
+          <>
+            {" "}/{" "}
+            <Link href={`/recherche?cat=${category.slug}`} className="hover:text-ink">{category.label}</Link>
+          </>
+        )}
+      </nav>
 
-      <div className="mt-4 flex flex-col gap-6 sm:flex-row sm:items-start">
-        <ProductImage src={medicine.image_url} alt={medicine.name} className="aspect-square w-full max-w-[220px] rounded-2xl sm:w-[200px]" />
-        <div className="min-w-0">
-          <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{medicine.name}</h1>
-          {category && (
-            <Link href={`/recherche?cat=${category.slug}`} className="mt-3 inline-block rounded bg-black/[0.05] px-2 py-0.5 text-sm hover:bg-black/[0.08]">
-              {category.label}
-            </Link>
+      <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
+        <div className="rounded-[20px] bg-white p-6">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+            <ProductImage src={medicine.image_url} alt={medicine.name} className="aspect-square w-full max-w-[180px] rounded-2xl sm:w-[160px]" />
+            <div className="min-w-0">
+              <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{medicine.name}</h1>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {category && <span className="rounded-full bg-chip px-3 py-1 text-xs font-medium text-brand">{category.label}</span>}
+                {medicine.dosage && <span className="rounded-full bg-paper px-3 py-1 text-xs">{medicine.dosage}</span>}
+                {medicine.form && <span className="rounded-full bg-paper px-3 py-1 text-xs">{medicine.form}</span>}
+                {medicine.prescription_required && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#fbf2b8] px-3 py-1 text-xs font-medium text-[#7a5a00]">
+                    <FileText size={12} /> Sur ordonnance
+                  </span>
+                )}
+              </div>
+              {description && <p className="mt-4 max-w-2xl text-[15px] leading-relaxed whitespace-pre-line text-muted">{description}</p>}
+            </div>
+          </div>
+          {facts.length > 0 && (
+            <dl className="mt-6 grid gap-x-8 gap-y-3 border-t border-line pt-5 text-sm sm:grid-cols-2">
+              {facts.map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-muted">{k}</dt>
+                  <dd className="mt-0.5 font-medium">{v}</dd>
+                </div>
+              ))}
+            </dl>
           )}
-          {description && <p className="mt-3 max-w-2xl text-[15px] leading-relaxed whitespace-pre-line text-muted">{description}</p>}
+          {medicine.prescription_required && (
+            <p className="mt-5 rounded-xl bg-paper px-4 py-3 text-sm text-muted">
+              Ce médicament est délivré <strong className="text-ink">sur présentation d’une ordonnance</strong>. Pensez à l’apporter au retrait.
+            </p>
+          )}
         </div>
+
+        <aside className="rounded-[20px] bg-brand p-6 text-white lg:sticky lg:top-24">
+          {!comparison ? (
+            <p className="text-sm text-white/70">Recherche des pharmacies…</p>
+          ) : best ? (
+            <>
+              <p className="text-sm text-white/70">Meilleur prix disponible</p>
+              <p className="mt-1 text-[34px] leading-none font-semibold tracking-tight tabular-nums">{formatPrice(best.price)}</p>
+              <p className="mt-2 text-sm text-white/80">
+                chez <strong className="text-white">{best.shop?.name}</strong>
+                {best.distance_km !== null && <> · {formatDistance(best.distance_km)}</>}
+              </p>
+              <OpenBadge hours={best.shop ? detail(best.shop.description, "Horaires") : null} className="mt-3" />
+              <div className="mt-5 [&_.btn-primary]:bg-lime [&_.btn-primary]:text-brand [&_.btn-primary:hover]:brightness-95"><ReserveButton medicine={best} primary /></div>
+              <p className="mt-4 border-t border-white/15 pt-4 text-sm text-white/80">
+                En stock dans <strong className="text-white">{summary?.in_stock}</strong> pharmacie{(summary?.in_stock ?? 0) > 1 ? "s" : ""} sur {summary?.pharmacies}
+                {summary && summary.min_price !== null && summary.max_price !== null && summary.max_price > summary.min_price && (
+                  <> · de {formatPrice(summary.min_price)} à {formatPrice(summary.max_price)}</>
+                )}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-lg font-semibold">En rupture partout pour le moment</p>
+              <p className="mt-2 text-sm text-white/80">Aucune pharmacie partenaire ne l’a en stock. Revenez plus tard ou demandez conseil à une pharmacie.</p>
+            </>
+          )}
+        </aside>
       </div>
 
-      <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-3 border-y border-line py-4 text-sm">
-        <div>
-          <dt className="text-muted">Pharmacies</dt>
-          <dd className="mt-0.5 tabular-nums">{new Set(offers.map((o) => o.shop_id)).size}</dd>
-        </div>
-        <div>
-          <dt className="text-muted">En stock dans</dt>
-          <dd className="mt-0.5 tabular-nums">{new Set(inStock.map((o) => o.shop_id)).size}</dd>
-        </div>
-        {prices.length > 0 && (
-          <div>
-            <dt className="text-muted">Prix constatés</dt>
-            <dd className="mt-0.5 tabular-nums">
-              {Math.min(...prices) === Math.max(...prices)
-                ? formatPrice(prices[0])
-                : `${formatPrice(Math.min(...prices))} – ${formatPrice(Math.max(...prices))}`}
-            </dd>
+      <section className="mt-10">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-[17px] font-semibold">Comparer les pharmacies {summary && <span className="font-normal text-muted">({summary.pharmacies})</span>}</h2>
+          <div className="flex gap-1 rounded-full bg-white p-1 text-sm" role="tablist" aria-label="Trier">
+            <button type="button" role="tab" aria-selected={sort === "price"} onClick={() => setSort("price")} className={`h-9 cursor-pointer rounded-full px-4 ${sort === "price" ? "bg-brand text-white" : "text-muted hover:text-ink"}`}>
+              Moins cher
+            </button>
+            <button type="button" role="tab" aria-selected={sort === "distance"} onClick={nearest} className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 ${sort === "distance" ? "bg-brand text-white" : "text-muted hover:text-ink"}`}>
+              <LocateFixed size={14} /> {geo.locating ? "Localisation…" : "Plus proche"}
+            </button>
           </div>
+        </div>
+        {geo.error && <Alert>{geo.error}</Alert>}
+        {!comparison ? (
+          <Spinner rows={3} />
+        ) : (
+          <ul className="space-y-3">
+            {offers.map((o) => {
+              const hours = o.shop ? detail(o.shop.description, "Horaires") : null;
+              const address = o.shop ? detail(o.shop.description, "Adresse") : null;
+              const avail = availability(o.stock);
+              return (
+                <li key={o.id} className={`grid gap-4 rounded-[20px] bg-white p-5 sm:grid-cols-[1fr_auto_auto] sm:items-center ${o.id === medicine.id ? "ring-2 ring-brand/20" : ""} ${o.stock <= 0 ? "opacity-70" : ""}`}>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {o.shop ? (
+                        <Link href={pharmacyHref(o.shop)} className="font-semibold hover:underline hover:underline-offset-2">{o.shop.name}</Link>
+                      ) : (
+                        <span className="font-semibold">Pharmacie</span>
+                      )}
+                      {o.shop?.certified && <BadgeCheck size={16} className="text-brand" aria-label="Pharmacie certifiée" />}
+                      <OpenBadge hours={hours} />
+                    </div>
+                    <p className="mt-1 text-sm text-muted">
+                      {address ?? "Adresse non renseignée"}
+                      {o.distance_km !== null && <> · <strong className="font-medium text-ink">{formatDistance(o.distance_km)}</strong></>}
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      Prix mis à jour {timeAgo(o.updated_at)}
+                      {o.shop && (
+                        <>
+                          {" · "}
+                          <a href={directionsUrl(o.shop)} target="_blank" rel="noopener noreferrer" className="text-ink underline-offset-2 hover:underline">Itinéraire</a>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-4 sm:block sm:text-right">
+                    <p className="text-lg font-semibold tabular-nums">{formatPrice(o.price)}</p>
+                    <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-muted"><Dot className={avail.dot} /> {avail.label}</p>
+                  </div>
+                  <ReserveButton medicine={o} />
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </dl>
-
-      <Section title="Où le trouver">
-        <OfferList offers={offers} byPharmacy highlightId={medicine.id} />
-      </Section>
+      </section>
 
       <Section title="Avis">
         {user ? (

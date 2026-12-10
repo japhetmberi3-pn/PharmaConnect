@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { MobileTabBar } from "./MobileTabBar";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { BadgeCheck, Bell, ChevronDown, CircleUserRound, ClipboardList, LayoutGrid, LifeBuoy, LogOut, Mail, MapPin, Menu, MessageCircle, MessageSquareHeart, Package, Pill, Printer, ScrollText, Search, ShieldCheck, ShoppingBag, Star, Store, Users, X, type LucideIcon, Calculator, Landmark } from "lucide-react";
@@ -36,6 +37,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <MaintenanceGate>{children}</MaintenanceGate>
         </main>
         <SiteFooter />
+        <Suspense fallback={null}>
+          <MobileTabBar />
+        </Suspense>
       </>
     );
   }
@@ -225,8 +229,8 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
   }
 
   const sidebar = (
-    <aside className="flex h-full w-[264px] shrink-0 flex-col overflow-y-auto rounded-[20px] bg-brand px-4 py-7 text-white">
-      <div className="flex items-center justify-between px-2 pb-6">
+    <aside className="sidebar-scroll flex h-full w-[256px] shrink-0 flex-col overflow-y-auto rounded-[20px] bg-brand px-3.5 py-6 text-white">
+      <div className="flex items-center justify-between px-2 pb-4">
         <Link href={space === "admin" ? "/admin" : space === "pharmacie" ? "/pharmacie" : "/"} aria-label="Accueil">
           <Logo light />
         </Link>
@@ -235,10 +239,10 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
         </button>
       </div>
 
-      <nav aria-label="Modules" className="flex flex-col">
+      <nav aria-label="Modules" className="mb-5 flex shrink-0 flex-col">
         {groups.map((g) => (
-          <div key={g.label} className="mb-2">
-            <p className="px-3 pt-3 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-white/50 uppercase">{g.label}</p>
+          <div key={g.label} className="mb-1">
+            <p className="px-3 pt-3 pb-1 text-[10.5px] font-semibold tracking-[0.08em] text-white/45 uppercase">{g.label}</p>
             {g.items.map((it) => {
               const active = it.match ? it.match(pathname, tab) : pathname === it.href || (it.href !== "/" && pathname.startsWith(`${it.href}/`));
               const Icon = it.icon;
@@ -247,11 +251,11 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
                   key={it.href}
                   href={it.href}
                   aria-current={active ? "page" : undefined}
-                  className={`my-0.5 flex min-h-11 items-center gap-3.5 rounded-xl px-3 text-[15px] transition-colors ${
+                  className={`my-px flex min-h-10 items-center gap-3 rounded-xl px-3 text-[14px] transition-colors ${
                     active ? "bg-lime font-medium text-brand" : "text-white hover:bg-white/10"
                   }`}
                 >
-                  <Icon size={19} strokeWidth={1.8} />
+                  <Icon size={18} strokeWidth={1.8} />
                   <span className="flex-1">{it.label}</span>
                   {!!it.count && (
                     <span className={`rounded-full px-2 text-[11px] font-semibold tabular-nums ${active ? "bg-brand text-lime" : "bg-lime text-brand"}`}>
@@ -265,16 +269,16 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
         ))}
       </nav>
 
-      <div className="mt-6 rounded-2xl bg-white/10 p-4">
-        <p className="text-lg font-semibold text-lime">{promo.title}</p>
+      <div className="mt-auto rounded-2xl bg-white/10 p-4 pt-3.5">
+        <p className="text-[15px] font-semibold text-lime">{promo.title}</p>
         <p className="mt-1 text-[13px] leading-relaxed text-white/80">{promo.text}</p>
-        <Link href={promo.href} className="btn btn-lime mt-3 w-full">
+        <Link href={promo.href} className="btn btn-lime mt-3 h-9 w-full">
           {promo.cta}
         </Link>
       </div>
 
-      <button onClick={signOut} className="mt-4 flex min-h-11 cursor-pointer items-center gap-3.5 rounded-xl px-3 text-left text-[15px] text-white hover:bg-white/10">
-        <LogOut size={19} strokeWidth={1.8} /> Déconnexion
+      <button onClick={signOut} className="mt-2 flex min-h-10 shrink-0 cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-[14px] text-white/85 hover:bg-white/10 hover:text-white">
+        <LogOut size={18} strokeWidth={1.8} /> Déconnexion
       </button>
     </aside>
   );

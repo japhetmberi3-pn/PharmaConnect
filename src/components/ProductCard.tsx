@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Pill, Store } from "lucide-react";
+import { Pill, Scale, Store } from "lucide-react";
 import { CATEGORIES, splitCategory } from "@/lib/categories";
 import { formatPrice, LOW_STOCK, timeAgo } from "@/lib/format";
 import type { Medicine } from "@/lib/types";
@@ -75,6 +75,13 @@ export function ProductCard({ medicine: m, showPharmacy = true }: { medicine: Me
             <Store size={14} className="shrink-0 text-brand/70" aria-hidden="true" />
             <span className="truncate">{m.shop.name}</span>
             <CertifiedBadge certifiedAt={m.shop.certified_at} compact />
+          </Link>
+        )}
+
+        {m.comparison && m.comparison.pharmacies > 1 && (
+          <Link href={productHref(m)} className="mt-2.5 inline-flex items-center gap-1.5 self-start rounded-full bg-chip px-2.5 py-1 text-[12px] font-medium text-brand hover:bg-brand hover:text-white">
+            <Scale size={13} aria-hidden="true" /> Comparer {m.comparison.pharmacies} pharmacies
+            {m.comparison.in_stock > 0 && <> · dès {formatPrice(m.comparison.min_price)}</>}
           </Link>
         )}
 

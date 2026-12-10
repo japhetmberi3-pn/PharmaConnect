@@ -169,10 +169,15 @@ export function ProductBrowser() {
             <fieldset>
               <legend className="label">Prix (FCFA)</legend>
               <div className="flex items-center gap-2">
-                <PriceInput key={`min-${get("min")}`} value={get("min")} placeholder={facets ? String(Math.floor(facets.min_price)) : "Min"} onCommit={(v) => set({ min: v })} label="Prix minimum" />
+                <PriceInput key={`min-${get("min")}`} value={get("min")} placeholder="Min" onCommit={(v) => set({ min: v })} label="Prix minimum" />
                 <span className="text-muted">–</span>
-                <PriceInput key={`max-${get("max")}`} value={get("max")} placeholder={facets ? String(Math.ceil(facets.max_price)) : "Max"} onCommit={(v) => set({ max: v })} label="Prix maximum" />
+                <PriceInput key={`max-${get("max")}`} value={get("max")} placeholder="Max" onCommit={(v) => set({ max: v })} label="Prix maximum" />
               </div>
+              {facets && facets.max_price > 0 && (
+                <p className="mt-1.5 text-xs text-muted">
+                  De {formatPrice(Math.floor(facets.min_price))} à {formatPrice(Math.ceil(facets.max_price))}
+                </p>
+              )}
             </fieldset>
 
             <fieldset>

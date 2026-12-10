@@ -41,3 +41,14 @@ export function safeNext(next: string | null, origin: string): string | null {
     return null;
   }
 }
+
+/**
+ * Lien du bouton « Découvrir » d'une image de l'accueil : page du site (« /produits?q=… »)
+ * ou adresse https (nouvel onglet). Tout le reste (« //site », « javascript: », http…) est ignoré.
+ */
+export function slideLinkKind(href: string | null | undefined): "internal" | "external" | null {
+  const h = (href ?? "").trim();
+  if (!h || /\s/.test(h)) return null;
+  if (h.startsWith("/")) return h.startsWith("//") || h.startsWith("/\\") ? null : "internal";
+  return /^https:\/\/[^/\\]+/i.test(h) ? "external" : null;
+}

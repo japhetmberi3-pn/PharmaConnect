@@ -52,7 +52,6 @@ export function Header() {
   if (user?.role === "admin") links.push({ href: "/admin", label: "Administration" });
   if (user) links.push({ href: "/messages", label: "Messagerie" });
   links.push({ href: "/assistance", label: "Assistance" });
-  links.push({ href: "/retours", label: "Votre avis" });
 
   const navLink = (l: { href: string; label: string }) => {
     const active = pathname === l.href || pathname.startsWith(`${l.href}/`);
@@ -145,9 +144,7 @@ export function Header() {
         </div>
       </div>
 
-      {links.length > 0 && (
-        <nav className="flex h-10 gap-5 overflow-x-auto border-t border-line px-5 whitespace-nowrap [scrollbar-width:none] md:hidden">{links.map(navLink)}</nav>
-      )}
+      {/* Téléphone : la navigation est dans la barre d'onglets en bas de l'écran (MobileTabBar). */}
     </header>
   );
 }

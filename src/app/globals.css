@@ -19,6 +19,27 @@
   --color-lime: #d9f06b;
   --color-lime-soft: #f0f8c8;
   --color-chip: #eef0ec;
+
+  /* Jetons shadcn/ui, branchés sur la palette PharmaConnect.
+     (« muted » reste la couleur de texte secondaire du site : les composants
+     shadcn utilisent ici « secondary » pour les fonds discrets.) */
+  --color-background: #f4f5f1;
+  --color-foreground: #14201d;
+  --color-card: #ffffff;
+  --color-card-foreground: #14201d;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #14201d;
+  --color-primary: #0b3d36;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #eef0ec;
+  --color-secondary-foreground: #14201d;
+  --color-accent: #d9f06b;
+  --color-accent-foreground: #0b3d36;
+  --color-muted-foreground: #5d6a66;
+  --color-destructive: #b42318;
+  --color-border: #e1e5df;
+  --color-input: #e1e5df;
+  --color-ring: #0b3d36;
 }
 
 body {
@@ -126,4 +147,17 @@ body {
 .leaflet-container {
   font-family: var(--font-sans);
   z-index: 0;
+}
+
+/* Barre latérale de l'espace connecté : défilement discret si le menu dépasse l'écran. */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.18);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { STATUS_DOT, STATUS_LABEL } from "@/lib/format";
+import { STATUS_DOT, STATUS_LABEL, monthFr } from "@/lib/format";
 import type { OrderStatus } from "@/lib/types";
 
 /** Squelette de chargement (lignes grises), plutôt qu'un spinner. */
@@ -161,23 +161,33 @@ export function Segmented<T extends string>({
 
 const compact = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
 
-/** Histogramme minimal, sans dépendance. */
+/** Histogramme minimal, sans dépendance : le dernier mois (en cours) est mis en avant. */
 export function BarChart({ data, format }: { data: { label: string; value: number }[]; format?: (v: number) => string }) {
   const max = Math.max(1, ...data.map((d) => d.value));
+  const last = data.length - 1;
   return (
     <div>
-      <div className="flex h-40 items-end gap-4 border-b border-line">
-        {data.map((d) => (
-          <div key={d.label} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={format ? format(d.value) : String(d.value)}>
-            {d.value > 0 && <span className="text-[10px] text-muted tabular-nums">{compact.format(d.value)}</span>}
-            <div className="w-full max-w-9 rounded-t-sm bg-brand/80" style={{ height: `${(d.value / max) * 85}%`, minHeight: d.value > 0 ? 2 : 0 }} />
+      <div className="relative flex h-44 items-end gap-3 sm:gap-4">
+        {/* Lignes de repère */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col justify-between">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className={`border-t ${i === 3 ? "border-line" : "border-dashed border-line/70"}`} />
+          ))}
+        </div>
+        {data.map((d, i) => (
+          <div key={d.label} className="relative flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={`${monthFr(d.label)} : ${format ? format(d.value) : d.value}`}>
+            {d.value > 0 && <span className={`text-[10px] tabular-nums ${i === last ? "font-semibold text-ink" : "text-muted"}`}>{compact.format(d.value)}</span>}
+            <div
+              className={`w-full max-w-10 rounded-t-lg transition-[height] ${i === last ? "bg-brand" : "bg-brand/25"}`}
+              style={{ height: `${(d.value / max) * 82}%`, minHeight: d.value > 0 ? 4 : 0 }}
+            />
           </div>
         ))}
       </div>
-      <div className="mt-2 flex gap-4">
-        {data.map((d) => (
-          <span key={d.label} className="flex-1 text-center text-xs text-muted capitalize">
-            {d.label}
+      <div className="mt-2 flex gap-3 sm:gap-4">
+        {data.map((d, i) => (
+          <span key={d.label} className={`flex-1 text-center text-xs ${i === last ? "font-medium text-ink" : "text-muted"}`}>
+            {monthFr(d.label)}
           </span>
         ))}
       </div>
