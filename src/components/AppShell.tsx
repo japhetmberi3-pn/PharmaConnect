@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { BadgeCheck, Bell, ChevronDown, CircleUserRound, ClipboardList, LayoutGrid, LifeBuoy, LogOut, Mail, MapPin, Menu, MessageCircle, MessageSquareHeart, Package, Pill, Printer, ScrollText, Search, ShieldCheck, ShoppingBag, Star, Store, Users, X, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Bell, ChevronDown, CircleUserRound, ClipboardList, LayoutGrid, LifeBuoy, LogOut, Mail, MapPin, Menu, MessageCircle, MessageSquareHeart, Package, Pill, Printer, ScrollText, Search, ShieldCheck, ShoppingBag, Star, Store, Users, X, type LucideIcon, Calculator, Landmark } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { Header, REFRESH_EVENT } from "./Header";
 import { UserAvatar } from "./ProductImage";
@@ -111,7 +111,9 @@ function navFor(user: User, c: Counts): { label: string; items: Item[] }[] {
       {
         label: "Officine",
         items: [
-          { href: "/pharmacie", label: "Tableau de bord", icon: LayoutGrid },
+          { href: "/pharmacie", label: "Tableau de bord", icon: LayoutGrid, match: (path: string) => path === "/pharmacie" },
+          { href: "/pharmacie/caisse", label: "Caisse", icon: Calculator },
+          { href: "/pharmacie/comptabilite", label: "Comptabilité", icon: Landmark },
           { href: "/pharmacie/commandes", label: "Demandes", icon: ClipboardList, count: c.pending },
           { href: "/pharmacie/catalogue", label: "Catalogue et stocks", icon: Package },
           { href: "/pharmacie/abonnement", label: "Mon abonnement", icon: BadgeCheck },

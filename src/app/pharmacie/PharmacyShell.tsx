@@ -45,6 +45,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     <BackOffice
       nav={[
         { label: "Tableau de bord", href: "/pharmacie", active: pathname === "/pharmacie" },
+        { label: "Caisse", href: "/pharmacie/caisse", active: pathname === "/pharmacie/caisse" },
+        { label: "Comptabilité", href: "/pharmacie/comptabilite", active: pathname === "/pharmacie/comptabilite" },
         { label: "Demandes", href: "/pharmacie/commandes", active: pathname === "/pharmacie/commandes", count: pending },
         { label: "Catalogue et stocks", href: "/pharmacie/catalogue", active: pathname === "/pharmacie/catalogue" },
         { label: "Mon abonnement", href: "/pharmacie/abonnement", active: pathname === "/pharmacie/abonnement" },

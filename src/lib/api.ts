@@ -116,6 +116,25 @@ export async function api<T>(path: string, method: Method = "GET", body?: unknow
   return data as T;
 }
 
+/** Fichier binaire de l'API (PDF du reçu ou du rapport de caisse), avec le jeton de session. */
+export async function apiBlob(path: string): Promise<Blob> {
+  const headers: Record<string, string> = { Accept: "application/pdf, application/json", "X-App": APP_ID };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { headers });
+  } catch {
+    throw new ApiError(0, `Impossible de joindre le serveur (${API_URL}).`);
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    if (res.status === 401) setToken(null);
+    throw new ApiError(res.status, (data && typeof data.message === "string" && data.message) || "Le document n’a pas pu être généré.", data?.errors ?? {});
+  }
+  return res.blob();
+}
+
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) return e.firstMessage;
   if (e instanceof Error) return e.message;

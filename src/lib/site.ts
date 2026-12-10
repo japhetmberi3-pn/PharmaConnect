@@ -39,7 +39,10 @@ export function useSiteInfo(): SiteInfo | null {
   const [info, setInfo] = useState<SiteInfo | null>(null);
   useEffect(() => {
     let alive = true;
-    cache ??= api<SiteInfo>("/site").catch(() => null);
+    // Réponse incomplète (ancienne version du backend, proxy…) : valeurs par défaut, le site ne plante pas.
+    cache ??= api<Partial<SiteInfo> | null>("/site")
+      .then((d) => (d && typeof d === "object" ? { pages: d.pages ?? [], faq: d.faq ?? [], banner: d.banner ?? null, settings: d.settings ?? {} } : null))
+      .catch(() => null);
     cache.then((d) => alive && setInfo(d));
     return () => {
       alive = false;
