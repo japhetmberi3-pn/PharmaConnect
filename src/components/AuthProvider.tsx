@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { disablePush } from "@/lib/push";
 import { api, getToken, setToken } from "@/lib/api";
 import { useHydrated } from "@/lib/hooks";
 import type { Role, User } from "@/lib/types";
@@ -73,6 +74,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    // L'appareil ne doit plus recevoir les notifications du compte qui se déconnecte.
+    await disablePush().catch(() => {});
     try {
       await api("/logout", "POST");
     } catch {

@@ -37,7 +37,7 @@ describe("Contenus du site (réponse de /site)", () => {
     assert.equal(site.pages.length, 1);
   });
   it("répare une réponse incomplète ou d'une ancienne version", () => {
-    assert.deepEqual(normalizeSite({}), { pages: [], faq: [], banner: null, slides: [], settings: {} });
+    assert.deepEqual(normalizeSite({}), { pages: [], faq: [], banner: null, slides: [], settings: {}, texts: {} });
     assert.deepEqual(normalizeSite({ slides: "x", faq: {}, settings: "y" })?.slides, []);
     assert.deepEqual(normalizeSite({ settings: "y" })?.settings, {});
   });

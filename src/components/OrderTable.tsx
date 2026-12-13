@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { Printer } from "lucide-react";
 import { formatDate, formatPrice, orderTotal } from "@/lib/format";
+import { historyExpiry } from "@/lib/history";
 import type { Order } from "@/lib/types";
 import { StatusBadge } from "./ui";
 
 const COLS = "sm:grid-cols-[72px_1fr_130px_120px_160px]";
 
 /** Tableau des réservations, chaque ligne ouvre le détail. */
-export function OrderTable({ orders, showClient = false }: { orders: Order[]; showClient?: boolean }) {
+export function OrderTable({ orders, showClient = false, showExpiry = false }: { orders: Order[]; showClient?: boolean; showExpiry?: boolean }) {
   return (
     <div className="panel overflow-hidden">
       <div className="hidden border-b border-line bg-paper/60 sm:flex">
@@ -23,6 +24,7 @@ export function OrderTable({ orders, showClient = false }: { orders: Order[]; sh
       <ul className="divide-y divide-line">
         {orders.map((o) => {
           const pharmacies = [...new Set(o.items.map((i) => i.product?.shop?.name).filter(Boolean))].join(", ");
+          const expiry = showExpiry ? historyExpiry(o.status, o.updated_at) : null;
           return (
             <li key={o.id} className="flex items-center">
               <Link href={`/commandes/${o.id}`} className={`grid min-w-0 flex-1 gap-1 py-1 text-sm transition-colors hover:bg-paper/70 sm:items-center sm:gap-0 sm:py-0 ${COLS}`}>
@@ -36,6 +38,7 @@ export function OrderTable({ orders, showClient = false }: { orders: Order[]; sh
                     {o.order_type === "delivery" ? "Livraison" : "Retrait"}
                     {pharmacies && ` · ${pharmacies}`}
                   </span>
+                  {expiry && <span className="block text-xs text-muted">Visible jusqu’au {expiry.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</span>}
                 </span>
                 <span className="td text-muted">{formatDate(o.created_at)}</span>
                 <span className="td tabular-nums sm:text-right">{formatPrice(orderTotal(o.items))}</span>

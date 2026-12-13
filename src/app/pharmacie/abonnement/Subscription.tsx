@@ -18,7 +18,7 @@ const STATUS: Record<string, [string, string]> = {
 
 /**
  * Abonnement de la pharmacie : attribué automatiquement dès la certification (50 produits en vente).
- * Paiement, renouvellement et changement d'offre se règlent directement avec l'équipe MUZAYA.
+ * Paiement, renouvellement et changement d'offre se règlent directement avec l'équipe PharmaConnect.
  */
 export function Subscription() {
   const [data, setData] = useState<SubscriptionOverview | null>(null);
@@ -49,7 +49,7 @@ export function Subscription() {
         </div>
       ) : !sub ? (
         <div className="mt-6">
-          <Alert tone="info">Votre pharmacie est certifiée : l’équipe MUZAYA vous contactera pour activer votre abonnement.</Alert>
+          <Alert tone="info">Votre pharmacie est certifiée : l’équipe PharmaConnect vous contactera pour activer votre abonnement.</Alert>
         </div>
       ) : (
         <>
@@ -74,7 +74,7 @@ export function Subscription() {
                   ))}
                 </ul>
               )}
-              <p className="mt-4 border-t border-line pt-3 text-xs text-muted">Paiement, renouvellement ou changement d’offre : l’équipe MUZAYA s’en occupe avec vous.</p>
+              <p className="mt-4 border-t border-line pt-3 text-xs text-muted">Paiement, renouvellement ou changement d’offre : l’équipe PharmaConnect s’en occupe avec vous.</p>
             </div>
           </Section>
 

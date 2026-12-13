@@ -5,11 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { homeFor, useAuth } from "@/components/AuthProvider";
 import { GoogleButton, OrDivider } from "@/components/GoogleButton";
-import { Loader2 } from "lucide-react";
+import { Loader2, UserPlus } from "lucide-react";
 import { Alert, Field } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { useHydrated } from "@/lib/hooks";
 import { safeNext } from "@/lib/links";
+import { PasswordInput } from "@/components/PasswordInput";
+import { textFor, type TextKey } from "@/lib/texts";
+import { useSiteInfo } from "@/lib/site";
 
 /**
  * Chemin de retour après connexion, seulement s'il reste sur ce site (anti redirection ouverte).
@@ -19,6 +22,8 @@ import { safeNext } from "@/lib/links";
 
 export function LoginForm() {
   const { login, user, ready } = useAuth();
+  const siteTexts = useSiteInfo()?.texts;
+  const text = (k: TextKey) => textFor(k, siteTexts);
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next");
@@ -59,7 +64,7 @@ export function LoginForm() {
 
   return (
     <div className="mx-auto max-w-[380px] py-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Connexion</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{text("login.title")}</h1>
       {googleError && (
         <div className="mt-8">
           <Alert>{googleError}</Alert>
@@ -71,7 +76,7 @@ export function LoginForm() {
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="input h-10" autoComplete="email" autoFocus />
         </Field>
         <Field label="Mot de passe">
-          <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="input h-10" autoComplete="current-password" />
+          <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} className="input h-10" autoComplete="current-password" />
         </Field>
         <button disabled={loading} className="btn btn-primary h-10 w-full">
           {loading ? "Connexion…" : "Se connecter"}
@@ -81,12 +86,13 @@ export function LoginForm() {
         <OrDivider />
         <GoogleButton />
       </div>
-      <p className="mt-8 border-t border-line pt-6 text-sm text-muted">
-        Pas encore de compte ?{" "}
-        <Link href="/inscription" className="link">
-          Créer un compte
+      <div className="mt-8 border-t border-line pt-6">
+        <p className="text-sm text-muted">{text("login.signup_prompt")}</p>
+        <Link href="/inscription" className="btn btn-lime mt-3 h-10 w-full">
+          <UserPlus size={17} aria-hidden="true" /> {text("login.signup_button")}
         </Link>
-      </p>
+        <p className="mt-4 text-[13px] text-muted">{text("login.pharmacist_hint")}</p>
+      </div>
     </div>
   );
 }

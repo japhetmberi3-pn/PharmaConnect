@@ -71,14 +71,14 @@ function CartContent() {
 
   return (
     <div>
-      <PageTitle title="Ma réservation" />
+      <PageTitle title="Mon panier" />
       {error && (
         <div className="mb-6">
           <Alert>{error}</Alert>
         </div>
       )}
       {items && items.length === 0 ? (
-        <Empty title="Votre réservation est vide">
+        <Empty title="Votre panier est vide">
           <Link href="/recherche" className="link">
             Rechercher un médicament
           </Link>

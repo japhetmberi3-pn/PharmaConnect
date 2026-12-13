@@ -4,6 +4,9 @@ import { Suspense } from "react";
 import { Spinner } from "@/components/ui";
 import { clip, getPage, SITE_URL } from "@/lib/seo";
 
+// Site réservé aux comptes connectés : page affichée après lecture de la session (voir app/layout.tsx).
+export const instant = false;
+
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

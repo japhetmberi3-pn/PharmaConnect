@@ -1,18 +1,20 @@
 "use client";
 
+import { DevicePushCard } from "@/components/DevicePush";
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { ImagePicker } from "@/components/ImagePicker";
 import { RequireAuth } from "@/components/RequireAuth";
-import { Alert } from "@/components/ui";
+import { Alert, Field } from "@/components/ui";
+import { PasswordInput } from "@/components/PasswordInput";
 import { api, errorMessage } from "@/lib/api";
 import { formatDate, ROLE_LABEL } from "@/lib/format";
 import type { User } from "@/lib/types";
 
 /*
  * Mon profil : photo de profil (choisie, changée ou retirée tout de suite)
- * et informations du compte.
+ * informations du compte et changement de mot de passe.
  */
 export function Profile() {
   return (
@@ -94,6 +96,62 @@ function ProfileContent() {
           )}
         </dl>
       </section>
+
+      <DevicePushCard />
+      <PasswordSection />
     </div>
+  );
+}
+
+/** Changer son mot de passe (par exemple celui remis par l'équipe PharmaConnect à un pharmacien). */
+function PasswordSection() {
+  const empty = { current_password: "", password: "", password_confirmation: "" };
+  const [f, setF] = useState(empty);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const set = (k: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement>) => setF((v) => ({ ...v, [k]: e.target.value }));
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setDone(null);
+    try {
+      const r = await api<{ message: string }>("/profile/password", "PUT", f);
+      setDone(r.message);
+      setF(empty);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="panel mt-6 p-6">
+      <h2 className="text-sm font-medium">Mot de passe</h2>
+      <p className="mt-1 text-[13px] text-muted">Vous avez reçu un mot de passe provisoire ? Remplacez-le par le vôtre.</p>
+      <form onSubmit={submit} className="mt-4 grid gap-4 sm:max-w-sm">
+        {error && <Alert>{error}</Alert>}
+        <Field label="Mot de passe actuel">
+          <PasswordInput required value={f.current_password} onChange={set("current_password")} className="input h-10" autoComplete="current-password" />
+        </Field>
+        <Field label="Nouveau mot de passe" hint="8 caractères minimum, avec des lettres et des chiffres.">
+          <PasswordInput required minLength={8} value={f.password} onChange={set("password")} className="input h-10" autoComplete="new-password" />
+        </Field>
+        <Field label="Confirmer le nouveau mot de passe">
+          <PasswordInput required minLength={8} value={f.password_confirmation} onChange={set("password_confirmation")} className="input h-10" autoComplete="new-password" />
+        </Field>
+        <button disabled={busy} className="btn btn-primary h-10 w-full sm:w-auto sm:px-6">
+          {busy ? "Enregistrement…" : "Changer mon mot de passe"}
+        </button>
+        {done && (
+          <p className="inline-flex items-center gap-1.5 text-sm text-[#1e7b3a]" role="status">
+            <CheckCircle2 size={16} /> {done}
+          </p>
+        )}
+      </form>
+    </section>
   );
 }

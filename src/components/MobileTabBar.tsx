@@ -9,10 +9,10 @@ const TABS = [
   { href: "/produits", label: "Médicaments", icon: Pill, match: (p: string) => p.startsWith("/produits") || p.startsWith("/recherche") },
   { href: "/pharmacies", label: "Pharmacies", icon: Store, match: (p: string) => p.startsWith("/pharmacies") },
   { href: "/assistance", label: "Aide", icon: LifeBuoy, match: (p: string) => p.startsWith("/assistance") || p.startsWith("/faq") },
-  { href: "/connexion", label: "Compte", icon: CircleUserRound, match: (p: string) => p.startsWith("/connexion") || p.startsWith("/inscription") },
+  { href: "/profil", label: "Compte", icon: CircleUserRound, match: (p: string) => p.startsWith("/profil") || p.startsWith("/commandes") || p.startsWith("/notifications") },
 ];
 
-/** Téléphone, visiteurs : onglets fixés en bas de l'écran, à portée du pouce (comme une application). */
+/** Téléphone, comptes clients : onglets fixés en bas de l'écran, à portée du pouce (comme une application). */
 export function MobileTabBar() {
   const pathname = usePathname();
   return (

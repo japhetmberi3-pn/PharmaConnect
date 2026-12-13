@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { REFRESH_EVENT } from "@/components/Header";
+import { DevicePushCard } from "@/components/DevicePush";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Alert, Empty, PageTitle, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -55,6 +56,7 @@ function List() {
         )}
       </PageTitle>
       {error && <Alert>{error}</Alert>}
+      <DevicePushCard />
       {data && data.notifications.length === 0 && <Empty title="Rien de nouveau" />}
       {data && data.notifications.length > 0 && (
         <ul className="panel divide-y divide-line">
@@ -62,7 +64,17 @@ function List() {
             <li key={n.id} className="group flex items-start gap-3 px-5 py-4">
               <span className={`mt-2 size-1.5 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-brand"}`} />
               <div className="flex-1">
-                <p className={`text-[15px] ${n.read_at ? "text-muted" : ""}`}>{n.data.message}</p>
+                {typeof n.data.url === "string" && /^\/(?![\/\\])/.test(n.data.url) ? (
+                  <Link
+                    href={n.data.url}
+                    onClick={() => !n.read_at && api(`/notifications/${n.id}/read`, "PATCH").catch(() => {})}
+                    className={`text-[15px] hover:underline ${n.read_at ? "text-muted" : ""}`}
+                  >
+                    {n.data.message}
+                  </Link>
+                ) : (
+                  <p className={`text-[15px] ${n.read_at ? "text-muted" : ""}`}>{n.data.message}</p>
+                )}
                 {n.data.type === "stock_report" && <StockSummary data={n.data} />}
                 <p className="mt-1 text-xs text-muted">
                   {timeAgo(n.created_at)}

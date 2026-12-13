@@ -47,7 +47,7 @@ export function Header() {
 
   const links: { href: string; label: string }[] = [{ href: "/produits", label: "Médicaments" }];
   links.push({ href: "/pharmacies", label: "Pharmacies" });
-  if (user?.role === "client") links.push({ href: "/commandes", label: "Mes réservations" });
+  if (user?.role === "client") links.push({ href: "/commandes", label: "Mes commandes" });
   if (isPharmacist(user?.role)) links.push({ href: "/pharmacie", label: "Ma pharmacie" });
   if (user?.role === "admin") links.push({ href: "/admin", label: "Administration" });
   if (user) links.push({ href: "/messages", label: "Messagerie" });
@@ -88,7 +88,7 @@ export function Header() {
           {!ready ? null : user ? (
             <>
               {user.role === "client" && (
-                <Link href="/panier" aria-label="Ma réservation" className="btn btn-ghost relative px-2.5">
+                <Link href="/panier" aria-label="Mon panier" className="btn btn-ghost relative px-2.5">
                   <ShoppingBag size={18} strokeWidth={1.75} />
                   {counter(counts.cart)}
                 </Link>

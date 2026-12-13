@@ -4,6 +4,9 @@ import { JsonLd } from "@/components/JsonLd";
 import { Empty, Spinner } from "@/components/ui";
 import { getSiteContent, SITE_URL } from "@/lib/seo";
 
+// Site réservé aux comptes connectés : page affichée après lecture de la session (voir app/layout.tsx).
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Questions fréquentes",
   description: "Réponses aux questions fréquentes sur PharmaConnect : réservation de médicaments, pharmacies, compte et paiement.",

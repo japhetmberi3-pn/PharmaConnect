@@ -4,6 +4,8 @@ import Link from "next/link";
 import { BadgeCheck, Clock, Mail, MessageCircle, Phone } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { useSiteInfo } from "@/lib/site";
+import { isPharmacist } from "@/lib/format";
+import { textFor } from "@/lib/texts";
 
 /**
  * Pied de page du site : présentation, liens par rubrique, contacts du support et mentions légales.
@@ -16,7 +18,6 @@ export function SiteFooter({ inset = false }: { inset?: boolean }) {
   const s = info?.settings ?? {};
   const name = s.platform_name || "PharmaConnect";
   const legal = [s.company_name, s.company_rccm && `RCCM ${s.company_rccm}`, s.company_niu && `NIU ${s.company_niu}`, s.company_address].filter(Boolean);
-  const pharmacySignup = s.pharmacy_registration_open !== false;
 
   const col = (title: string, links: (false | null | undefined | { href: string; label: string; external?: boolean })[]) => (
     <div>
@@ -53,9 +54,9 @@ export function SiteFooter({ inset = false }: { inset?: boolean }) {
             </svg>
             {name}
           </p>
-          <p className="mt-3 max-w-xs text-[14px] leading-relaxed text-white/70">Trouvez votre médicament, comparez les prix des pharmacies partenaires et réservez en ligne, partout au Congo-Brazzaville.</p>
+          <p className="mt-3 max-w-xs text-[14px] leading-relaxed text-white/70">{textFor("footer.about", info?.texts)}</p>
           <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs text-white/85">
-            <BadgeCheck size={14} className="text-lime" /> Pharmacies vérifiées par MUZAYA
+            <BadgeCheck size={14} className="text-lime" /> {textFor("footer.badge", info?.texts)}
           </p>
         </div>
 
@@ -66,10 +67,12 @@ export function SiteFooter({ inset = false }: { inset?: boolean }) {
           (info?.faq.length ?? 0) > 0 && { href: "/faq", label: "Questions fréquentes" },
         ])}
 
-        {col("Pharmacies", [
-          pharmacySignup && !user && { href: "/inscription?role=vendeur", label: "Inscrire ma pharmacie" },
-          { href: user ? "/pharmacie" : "/connexion?next=/pharmacie", label: "Espace pharmacie" },
-          { href: user ? "/pharmacie/abonnement" : "/connexion?next=/pharmacie/abonnement", label: "Certification et abonnement" },
+        {col("Pharmacies", user && isPharmacist(user.role) ? [
+          { href: "/pharmacie", label: "Espace pharmacie" },
+          { href: "/pharmacie/abonnement", label: "Certification et abonnement" },
+        ] : [
+          { href: "/pharmacies", label: "Pharmacies partenaires" },
+          { href: "/assistance", label: "Référencer ma pharmacie" },
         ])}
 
         {col("Aide", [

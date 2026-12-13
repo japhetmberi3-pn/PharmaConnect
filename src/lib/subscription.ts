@@ -1,4 +1,4 @@
-/** Abonnement de la pharmacie (attribué à la certification, géré par MUZAYA), tel que renvoyé par /shop/subscription. */
+/** Abonnement de la pharmacie (attribué à la certification, géré par PharmaConnect), tel que renvoyé par /shop/subscription. */
 export type SubscriptionOverview = {
   certification: { certified_at: string | null; products_on_sale: number; threshold: number };
   subscription: null | {

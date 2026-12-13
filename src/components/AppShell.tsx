@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { MobileTabBar } from "./MobileTabBar";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
-import { BadgeCheck, Bell, ChevronDown, CircleUserRound, ClipboardList, LayoutGrid, LifeBuoy, LogOut, Mail, MapPin, Menu, MessageCircle, MessageSquareHeart, Package, Pill, Printer, ScrollText, Search, ShieldCheck, ShoppingBag, Star, Store, Users, X, type LucideIcon, Calculator, Landmark } from "lucide-react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { BadgeCheck, Bell, ChevronDown, CircleUserRound, ClipboardList, LayoutGrid, LifeBuoy, LogOut, Mail, MapPin, Menu, MessageCircle, MessageSquareHeart, Package, Pill, Printer, ScrollText, Search, ShieldCheck, ShoppingBag, Star, Store, Users, X, type LucideIcon, Calculator, Landmark, History } from "lucide-react";
 import { useAuth } from "./AuthProvider";
-import { Header, REFRESH_EVENT } from "./Header";
+import { REFRESH_EVENT } from "./Header";
+import { GuestShell } from "./GuestShell";
+import { DevicePushPrompt, LiveNotificationToast } from "./DevicePush";
 import { UserAvatar } from "./ProductImage";
 import { Logo } from "./Logo";
 import { api } from "@/lib/api";
@@ -14,35 +16,20 @@ import { isPharmacist, ROLE_LABEL } from "@/lib/format";
 import type { CartItem, User } from "@/lib/types";
 import { MaintenanceGate, SiteBanner } from "./SiteChrome";
 import { SiteFooter } from "./SiteFooter";
+import { textFor } from "@/lib/texts";
+import { useSiteInfo } from "@/lib/site";
 
 /**
  * Mise en page générale.
- * - Visiteur : en-tête simple + contenu + pied de page.
+ * - Visiteur : seulement la connexion et la création de compte (GuestShell).
  * - Connecté : barre latérale vert foncé (tous les modules du rôle), en-tête en carte blanche
  *   (titre, recherche, notifications, profil), contenu, pied de page.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, ready } = useAuth();
 
-  if (!user) {
-    return (
-      <>
-        <SiteBanner />
-        <div className="print:hidden">
-          <Suspense fallback={<div className="h-16 border-b border-line bg-white" />}>
-            <Header />
-          </Suspense>
-        </div>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 print:max-w-none print:p-0">
-          <MaintenanceGate>{children}</MaintenanceGate>
-        </main>
-        <SiteFooter />
-        <Suspense fallback={null}>
-          <MobileTabBar />
-        </Suspense>
-      </>
-    );
-  }
+  // PharmaConnect est réservé aux comptes connectés.
+  if (!user) return <GuestShell ready={ready}>{children}</GuestShell>;
 
   return (
     <Suspense fallback={<div className="m-6 h-[80vh] animate-pulse rounded-3xl bg-white/60" />}>
@@ -60,7 +47,7 @@ interface Item {
   match?: (path: string, tab: string | null) => boolean;
 }
 
-function navFor(user: User, c: Counts): { label: string; items: Item[] }[] {
+function navFor(user: User, c: Counts, texts?: Record<string, string>): { label: string; items: Item[] }[] {
   const common: Item[] = [
     { href: "/messages", label: "Messagerie", icon: MessageCircle, count: c.msg },
     { href: "/notifications", label: "Notifications", icon: Bell, count: c.notif },
@@ -120,6 +107,7 @@ function navFor(user: User, c: Counts): { label: string; items: Item[] }[] {
           { href: "/pharmacie/comptabilite", label: "Comptabilité", icon: Landmark },
           { href: "/pharmacie/commandes", label: "Demandes", icon: ClipboardList, count: c.pending },
           { href: "/pharmacie/catalogue", label: "Catalogue et stocks", icon: Package },
+          { href: "/pharmacie/historique", label: "Historique", icon: History },
           { href: "/pharmacie/abonnement", label: "Mon abonnement", icon: BadgeCheck },
         ],
       },
@@ -143,8 +131,8 @@ function navFor(user: User, c: Counts): { label: string; items: Item[] }[] {
     {
       label: "Mes achats",
       items: [
-        { href: "/panier", label: "Ma réservation", icon: ShoppingBag, count: c.cart },
-        { href: "/commandes", label: "Mes réservations", icon: ClipboardList },
+        { href: "/panier", label: textFor("menu.cart", texts), icon: ShoppingBag, count: c.cart },
+        { href: "/commandes", label: textFor("menu.orders", texts), icon: ClipboardList },
       ],
     },
     { label: "Communication", items: [...common, profile, feedback, receipts] },
@@ -166,7 +154,12 @@ function useCounts(user: User, pathname: string): Counts {
   useEffect(() => {
     const bump = () => setTick((t) => t + 1);
     window.addEventListener(REFRESH_EVENT, bump);
-    return () => window.removeEventListener(REFRESH_EVENT, bump);
+    // Sans notification sur l'appareil, les compteurs se rafraîchissent quand même chaque minute.
+    const timer = window.setInterval(() => document.visibilityState === "visible" && bump(), 60_000);
+    return () => {
+      window.removeEventListener(REFRESH_EVENT, bump);
+      window.clearInterval(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -206,6 +199,7 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
   const router = useRouter();
   const { logout } = useAuth();
   const counts = useCounts(user, pathname);
+  const refreshCounts = useCallback(() => window.dispatchEvent(new Event(REFRESH_EVENT)), []);
   // Le tiroir mobile se referme tout seul quand on change de page.
   const navKey = `${pathname}?${tab ?? ""}`;
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -217,7 +211,8 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
     menuRef.current?.removeAttribute("open");
   }, [navKey]);
 
-  const groups = navFor(user, counts);
+  const siteTexts = useSiteInfo()?.texts;
+  const groups = navFor(user, counts, siteTexts);
   const space = user.role === "admin" ? "admin" : isPharmacist(user.role) ? "pharmacie" : "client";
   const promo = PROMO[space];
   const firstName = user.name.split(" ")[0];
@@ -352,14 +347,20 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
             </details>
           </header>
 
-          <main className="min-w-0 flex-1">{user.role === "client" ? <MaintenanceGate>{children}</MaintenanceGate> : children}</main>
+          <main className="min-w-0 flex-1">
+            <DevicePushPrompt />
+            {user.role === "client" ? <MaintenanceGate>{children}</MaintenanceGate> : children}
+          </main>
         </div>
       </div>
+
+      <LiveNotificationToast onPush={refreshCounts} />
 
       {/* Pied de page sur toute la largeur, sous le menu et le contenu. */}
       <div className="mt-6">
         <SiteFooter />
       </div>
+      {user.role === "client" && <MobileTabBar />}
     </>
   );
 }

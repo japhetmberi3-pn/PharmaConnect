@@ -9,6 +9,7 @@ import { Alert, Field, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { formatDate, timeAgo } from "@/lib/format";
 import { useSiteInfo } from "@/lib/site";
+import { textFor } from "@/lib/texts";
 
 type Message = { id: number; author_type: "requester" | "staff"; author_name: string; body: string; created_at: string };
 type Ticket = { id: number; reference: string; subject: string; category_label: string; status: string; last_message_at: string | null; created_at: string; messages: Message[] | null };
@@ -35,8 +36,8 @@ export function Assistance() {
     <div className="mx-auto max-w-5xl">
       <section className="overflow-hidden rounded-3xl bg-brand px-6 py-10 text-white sm:px-10">
         <p className="text-[12px] font-semibold tracking-[0.12em] text-lime uppercase">Assistance</p>
-        <h1 className="mt-2 text-[30px] leading-tight font-semibold tracking-tight sm:text-[36px]">Comment pouvons-nous vous aider ?</h1>
-        <p className="mt-2 max-w-2xl text-white/75">Une réservation, votre compte, votre pharmacie ou un paiement : l’équipe {s?.platform_name ?? "PharmaConnect"} vous répond.</p>
+        <h1 className="mt-2 text-[30px] leading-tight font-semibold tracking-tight sm:text-[36px]">{textFor("assistance.title", info?.texts)}</h1>
+        <p className="mt-2 max-w-2xl text-white/75">{textFor("assistance.subtitle", info?.texts)}</p>
         {s?.support_phone || s?.support_whatsapp || s?.support_email ? (
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
             {s.support_phone && <ContactCard icon={Phone} label="Téléphone" value={s.support_phone} href={`tel:${s.support_phone.replace(/\s/g, "")}`} />}
@@ -117,7 +118,7 @@ export function Assistance() {
 }
 
 const TOPICS: { icon: typeof Phone; title: string; text: string }[] = [
-  { icon: ClipboardList, title: "Ma réservation", text: "Suivi, annulation, retrait en pharmacie." },
+  { icon: ClipboardList, title: "Ma commande", text: "Suivi, annulation, retrait en pharmacie." },
   { icon: UserRound, title: "Mon compte", text: "Connexion, mot de passe, informations." },
   { icon: Store, title: "Ma pharmacie", text: "Catalogue, stocks, certification, abonnement." },
   { icon: Wallet, title: "Paiement", text: "Moyens de paiement et reçus." },

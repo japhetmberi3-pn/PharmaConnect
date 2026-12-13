@@ -17,7 +17,16 @@ export const metadata: Metadata = {
   openGraph: { type: "website", siteName: SITE_NAME, locale: "fr_CG", title: "PharmaConnect — médicaments et pharmacies au Congo-Brazzaville", description: SITE_DESCRIPTION },
   twitter: { card: "summary_large_image" },
   formatDetection: { telephone: false },
+  // Réservé aux comptes connectés : rien n'est indexé par les moteurs de recherche.
+  robots: { index: false, follow: false },
 };
+
+/*
+ * Tout le site est réservé aux comptes connectés : la page n'est affichée qu'une fois la session
+ * lue dans le navigateur. La validation « navigation instantanée » de Next.js ne peut donc pas
+ * s'appliquer (segments non rendus côté serveur) : désactivée pour toute l'application.
+ */
+export const instant = false;
 
 export const viewport: Viewport = { themeColor: "#0b3d36", width: "device-width", initialScale: 1 };
 

@@ -10,6 +10,8 @@ export type SiteInfo = {
   banner: { title: string; body: string | null } | null;
   /** Images du carrousel de l'accueil (Contenus → Images de l'accueil). */
   slides: SiteSlide[];
+  /** Textes modifiés dans le back-office (Textes du site) : clé → texte. */
+  texts: Record<string, string>;
   settings: {
     platform_name?: string;
     platform_tagline?: string | null;
@@ -26,7 +28,6 @@ export type SiteInfo = {
     maintenance_mode?: boolean;
     maintenance_message?: string | null;
     client_registration_open?: boolean;
-    pharmacy_registration_open?: boolean;
     delivery_enabled?: boolean;
     min_order_amount?: number;
     max_quantity_per_item?: number;
@@ -47,6 +48,7 @@ export function normalizeSite(d: unknown): SiteInfo | null {
     banner: x.banner ?? null,
     slides: list<SiteSlide>(x.slides).filter((s) => !!s && typeof s.image_url === "string" && s.image_url !== "" && typeof s.title === "string"),
     settings: x.settings && typeof x.settings === "object" ? x.settings : {},
+    texts: x.texts && typeof x.texts === "object" && !Array.isArray(x.texts) ? Object.fromEntries(Object.entries(x.texts).filter(([, v]) => typeof v === "string")) : {},
   };
 }
 

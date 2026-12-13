@@ -70,17 +70,6 @@ export function FooterLinks() {
   );
 }
 
-/** « Inscrire ma pharmacie » : masqué si les inscriptions de pharmacies sont fermées (Paramètres). */
-export function PharmacySignupLink() {
-  const info = useSiteInfo();
-  if (info && info.settings.pharmacy_registration_open === false) return null;
-  return (
-    <Link href="/inscription?role=vendeur" className="hover:text-ink">
-      Inscrire ma pharmacie
-    </Link>
-  );
-}
-
 /** Mode maintenance (Paramètres) : page d'attente pour les visiteurs et les clients. */
 export function MaintenanceGate({ children }: { children: React.ReactNode }) {
   const info = useSiteInfo();

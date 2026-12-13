@@ -44,7 +44,7 @@ function Detail() {
   }, [id]);
 
   async function changeStatus(status: OrderStatus) {
-    if (status === "cancelled" && !confirm("Refuser ou annuler cette réservation ?")) return;
+    if (status === "cancelled" && !confirm("Refuser ou annuler cette commande ?")) return;
     setBusy(true);
     setError(null);
     try {
@@ -68,7 +68,7 @@ function Detail() {
     ? { href: "/pharmacie/commandes", label: "Demandes" }
     : user?.role === "admin"
       ? { href: "/admin", label: "Administration" }
-      : { href: "/commandes", label: "Mes réservations" };
+      : { href: "/commandes", label: "Mes commandes" };
   const pharmacies = [...new Set(order.items.map((i) => i.product?.shop?.name).filter(Boolean))].join(", ");
 
   return (
@@ -79,7 +79,7 @@ function Detail() {
 
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-[26px] font-semibold tracking-tight">
-          Réservation <span className="font-mono text-muted">#{order.id}</span>
+          Commande <span className="font-mono text-muted">#{order.id}</span>
         </h1>
         <StatusBadge status={order.status} />
         <Link href={`/commandes/${order.id}/recu`} className="btn btn-ghost ml-auto h-10 gap-2 text-sm">
