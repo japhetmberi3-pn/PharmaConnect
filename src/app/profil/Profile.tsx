@@ -1,8 +1,8 @@
 "use client";
 
-import { DevicePushCard } from "@/components/DevicePush";
+import Link from "next/link";
 import { useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { BellRing, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { ImagePicker } from "@/components/ImagePicker";
 import { RequireAuth } from "@/components/RequireAuth";
@@ -97,7 +97,14 @@ function ProfileContent() {
         </dl>
       </section>
 
-      <DevicePushCard />
+      <Link href="/notifications?tab=reglages" className="panel mb-5 flex items-center gap-3 p-5 hover:bg-paper/60">
+        <BellRing size={20} className="shrink-0 text-[#1e7b3a]" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Notifications et alertes</span>
+          <span className="block text-sm text-muted">Alertes sur cet appareil, catégories (commandes, messages…)</span>
+        </span>
+        <span className="text-muted">›</span>
+      </Link>
       <PasswordSection />
     </div>
   );

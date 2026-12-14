@@ -78,6 +78,11 @@ export function LoginForm() {
         <Field label="Mot de passe">
           <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} className="input h-10" autoComplete="current-password" />
         </Field>
+        <div className="-mt-2 text-right">
+          <Link href="/mot-de-passe/oublie" className="text-sm font-medium text-brand underline-offset-2 hover:underline">
+            Mot de passe oublié ?
+          </Link>
+        </div>
         <button disabled={loading} className="btn btn-primary h-10 w-full">
           {loading ? "Connexion…" : "Se connecter"}
         </button>

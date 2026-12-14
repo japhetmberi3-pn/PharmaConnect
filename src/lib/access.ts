@@ -4,7 +4,7 @@ import { safeNext } from "./links";
  * Pages ouvertes aux visiteurs non connectés. Tout le reste de PharmaConnect
  * (accueil, médicaments, pharmacies, assistance…) exige un compte connecté.
  */
-const GUEST_PREFIXES = ["/connexion", "/inscription", "/auth/", "/pages/"];
+const GUEST_PREFIXES = ["/connexion", "/inscription", "/mot-de-passe", "/auth/", "/pages/"];
 
 export function isGuestPath(path: string): boolean {
   return GUEST_PREFIXES.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p || path.startsWith(p + "/")));

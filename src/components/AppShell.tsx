@@ -4,11 +4,12 @@ import Link from "next/link";
 import { MobileTabBar } from "./MobileTabBar";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { BadgeCheck, Bell, ChevronDown, CircleUserRound, ClipboardList, LayoutGrid, LifeBuoy, LogOut, Mail, MapPin, Menu, MessageCircle, MessageSquareHeart, Package, Pill, Printer, ScrollText, Search, ShieldCheck, ShoppingBag, Star, Store, Users, X, type LucideIcon, Calculator, Landmark, History } from "lucide-react";
+import { BadgeCheck, Bell, ChevronDown, CircleUserRound, ClipboardList, LayoutGrid, LifeBuoy, LogOut, Mail, MapPin, Menu, MessageCircle, MessageSquareHeart, Package, Pill, Printer, ScrollText, Search, ShieldCheck, ShoppingBag, Star, Store, Users, X, type LucideIcon, Calculator, Landmark, History, Clock, Moon, Truck } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { REFRESH_EVENT } from "./Header";
 import { GuestShell } from "./GuestShell";
 import { DevicePushPrompt, LiveNotificationToast } from "./DevicePush";
+import { NotificationBell } from "./NotificationBell";
 import { UserAvatar } from "./ProductImage";
 import { Logo } from "./Logo";
 import { api } from "@/lib/api";
@@ -106,6 +107,7 @@ function navFor(user: User, c: Counts, texts?: Record<string, string>): { label:
           { href: "/pharmacie/caisse", label: "Caisse", icon: Calculator },
           { href: "/pharmacie/comptabilite", label: "Comptabilité", icon: Landmark },
           { href: "/pharmacie/commandes", label: "Demandes", icon: ClipboardList, count: c.pending },
+          { href: "/pharmacie/livraisons", label: "Livraisons", icon: Truck },
           { href: "/pharmacie/catalogue", label: "Catalogue et stocks", icon: Package },
           { href: "/pharmacie/historique", label: "Historique", icon: History },
           { href: "/pharmacie/abonnement", label: "Mon abonnement", icon: BadgeCheck },
@@ -113,9 +115,9 @@ function navFor(user: User, c: Counts, texts?: Record<string, string>): { label:
       },
       {
         label: "Réseau",
-        items: [{ href: "/pharmacies", label: "Pharmacies", icon: Store }, { href: "/produits", label: "Médicaments", icon: Pill }],
+        items: [{ href: "/pharmacies", label: "Pharmacies", icon: Store }, { href: "/garde", label: "Pharmacies de garde", icon: Moon }, { href: "/produits", label: "Médicaments", icon: Pill }],
       },
-      { label: "Communication", items: [...common, profile, feedback, receipts, { href: "/pharmacie/fiche", label: "Position sur la carte", icon: MapPin }] },
+      { label: "Communication", items: [...common, { href: "/historique", label: "Mon historique", icon: Clock }, profile, feedback, receipts, { href: "/pharmacie/fiche", label: "Position sur la carte", icon: MapPin }] },
     ];
   }
 
@@ -126,6 +128,7 @@ function navFor(user: User, c: Counts, texts?: Record<string, string>): { label:
         { href: "/", label: "Accueil", icon: LayoutGrid },
         { href: "/produits", label: "Médicaments", icon: Search },
         { href: "/pharmacies", label: "Pharmacies", icon: Store },
+        { href: "/garde", label: "Pharmacies de garde", icon: Moon },
       ],
     },
     {
@@ -133,6 +136,7 @@ function navFor(user: User, c: Counts, texts?: Record<string, string>): { label:
       items: [
         { href: "/panier", label: textFor("menu.cart", texts), icon: ShoppingBag, count: c.cart },
         { href: "/commandes", label: textFor("menu.orders", texts), icon: ClipboardList },
+        { href: "/historique", label: "Historique", icon: History },
       ],
     },
     { label: "Communication", items: [...common, profile, feedback, receipts] },
@@ -200,6 +204,10 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
   const { logout } = useAuth();
   const counts = useCounts(user, pathname);
   const refreshCounts = useCallback(() => window.dispatchEvent(new Event(REFRESH_EVENT)), []);
+  const onPush = useCallback(() => {
+    window.dispatchEvent(new Event(REFRESH_EVENT));
+    window.dispatchEvent(new Event(REFRESH_EVENT + ":push"));
+  }, []);
   // Le tiroir mobile se referme tout seul quand on change de page.
   const navKey = `${pathname}?${tab ?? ""}`;
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -317,10 +325,7 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
               <MessageCircle size={20} strokeWidth={1.8} />
               {counts.msg > 0 && <span className="absolute top-3 right-3 size-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
             </Link>
-            <Link href="/notifications" aria-label={`Notifications${counts.notif ? `, ${counts.notif} non lue(s)` : ""}`} className="relative grid size-11 place-items-center rounded-full border border-line hover:bg-paper sm:size-12">
-              <Bell size={20} strokeWidth={1.8} />
-              {counts.notif > 0 && <span className="absolute top-3 right-3.5 size-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
-            </Link>
+            <NotificationBell count={counts.notif} onChange={refreshCounts} />
 
             <details ref={menuRef} className="relative">
               <summary className="flex cursor-pointer list-none items-center gap-3 rounded-full border border-line py-1 pr-4 pl-1 hover:bg-paper [&::-webkit-details-marker]:hidden">
@@ -354,7 +359,7 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
         </div>
       </div>
 
-      <LiveNotificationToast onPush={refreshCounts} />
+      <LiveNotificationToast onPush={onPush} />
 
       {/* Pied de page sur toute la largeur, sous le menu et le contenu. */}
       <div className="mt-6">

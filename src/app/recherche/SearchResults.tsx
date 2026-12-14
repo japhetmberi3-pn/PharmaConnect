@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { recordActivity } from "@/lib/activity";
 import { CategoryBar, CategoryGrid } from "@/components/CategoryGrid";
 import { ProductGrid } from "@/components/ProductCard";
 import { readHistory, SearchBar } from "@/components/SearchBar";
@@ -21,6 +22,11 @@ export function SearchResults() {
   // Mode catégorie : on cherche chaque mot-clé de la catégorie ; sinon le texte saisi.
   const term = category ? `cat:${category.slug}` : q;
   const title = category ? category.label : `« ${q} »`;
+
+  // Historique personnel : recherche effectuée (pas les catégories).
+  useEffect(() => {
+    if (!category && q) recordActivity({ type: "search", q });
+  }, [category, q]);
 
   // Résultat associé au terme qui l'a produit : tant qu'il ne correspond pas, on affiche le chargement.
   const [response, setResponse] = useState<{ term: string; data?: Medicine[]; error?: string } | null>(null);

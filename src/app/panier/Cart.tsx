@@ -110,6 +110,7 @@ function PharmacyGroup({
   const [mode, setMode] = useState<"purchase" | "delivery">("purchase");
   const site = useSiteInfo();
   const deliveryEnabled = site?.settings.delivery_enabled ?? true;
+  const deliveryFee = Number(site?.settings.delivery_fee ?? 0);
   const minimum = site?.settings.min_order_amount ?? 0;
   const maxQty = site?.settings.max_quantity_per_item ?? 999;
   const [payment, setPayment] = useState("");
@@ -229,6 +230,20 @@ function PharmacyGroup({
           <p className="text-sm text-muted">Retrait en pharmacie (la livraison n’est pas proposée pour le moment).</p>
         )}
         {minimum > 0 && total < minimum && <p className="text-sm text-amber-800">Montant minimum d’une commande : {formatPrice(minimum)}.</p>}
+
+        {mode === "delivery" && (
+          <p className="text-sm text-muted">
+            {deliveryFee > 0 ? (
+              <>
+                Frais de livraison : <span className="font-medium text-ink">{formatPrice(deliveryFee)}</span>, soit{" "}
+                <span className="font-medium text-ink">{formatPrice(total + deliveryFee)}</span> au total. Un livreur vous apporte la
+                commande ; vous lui donnez le code à 4 chiffres affiché dans votre commande.
+              </>
+            ) : (
+              <>Livraison gratuite. Vous donnerez au livreur le code à 4 chiffres affiché dans votre commande.</>
+            )}
+          </p>
+        )}
 
         {mode === "delivery" && (
           <div className="grid grid-cols-2 gap-3">

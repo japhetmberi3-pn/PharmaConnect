@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { recordActivity } from "@/lib/activity";
 import { BadgeCheck, FileText, LocateFixed, Star } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { ReserveButton } from "@/components/OfferList";
@@ -38,6 +39,12 @@ export function ProductDetail({ initial = null }: { initial?: Medicine | null })
     if (id === null || initial?.id === id) return;
     api<Medicine>(`/products/${id}`).then(setMedicine).catch((e) => setError(errorMessage(e)));
   }, [id, initial]);
+
+  // Historique personnel : médicament consulté.
+  const viewedId = medicine?.id;
+  useEffect(() => {
+    if (viewedId) recordActivity({ type: "product", id: viewedId });
+  }, [viewedId]);
 
   // Même médicament dans toutes les pharmacies : prix, stock, ouverture, distance.
   useEffect(() => {

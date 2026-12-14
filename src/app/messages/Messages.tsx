@@ -2,7 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowLeft, Plus, Search, Send, X } from "lucide-react";
+import { ArrowLeft, Camera, FileText, ImageIcon, Paperclip, Plus, Search, Send, X } from "lucide-react";
+import { CameraCapture, canUseCamera } from "@/components/CameraCapture";
+import { ACCEPT_DOCUMENTS, ACCEPT_IMAGES, AttachmentView, checkAttachment, fileSize } from "@/components/ChatAttachment";
 import { useAuth } from "@/components/AuthProvider";
 import { REFRESH_EVENT } from "@/components/Header";
 import { RequireAuth } from "@/components/RequireAuth";
@@ -69,6 +71,15 @@ function Inbox() {
   const [showProfile, setShowProfile] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
+  // Fichier choisi, rattaché à SA conversation (jamais envoyé dans une autre par erreur).
+  const [picked, setPicked] = useState<{ file: File; conv: number } | null>(null);
+  const [filePreview, setFilePreview] = useState<string | null>(null);
+  const [attachMenu, setAttachMenu] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [camera, setCamera] = useState(false);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const docInput = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const selectedIdRef = useRef<number | null>(null);
   useEffect(() => {
@@ -244,15 +255,50 @@ function Inbox() {
     setContacts(lists.flat().filter((u) => u.id !== me.id));
   }
 
+  function pickFile(f: File | undefined) {
+    setAttachMenu(false);
+    if (!f) return;
+    const problem = checkAttachment(f);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError("");
+    if (filePreview) URL.revokeObjectURL(filePreview);
+    if (!selected) return;
+    setPicked({ file: f, conv: selected.id });
+    setFilePreview(f.type.startsWith("image/") ? URL.createObjectURL(f) : null);
+  }
+
+  function clearFile() {
+    if (filePreview) URL.revokeObjectURL(filePreview);
+    setPicked(null);
+    setFilePreview(null);
+    for (const r of [imageInput, cameraInput, docInput]) if (r.current) r.current.value = "";
+  }
+
   async function send() {
+    const file = picked && picked.conv === selected?.id ? picked.file : null;
     const text = newMessage.trim();
-    if (!selected || !text) return;
+    if (!selected || (!text && !file) || sending) return;
+    setSending(true);
     try {
-      const r = await api<{ data: ChatMessage }>(`/conversations/${selected.id}/messages`, "POST", { message: text });
+      let body: unknown = { message: text };
+      if (file) {
+        const form = new FormData();
+        if (text) form.append("message", text);
+        form.append("attachment", file);
+        body = form;
+      }
+      const r = await api<{ data: ChatMessage }>(`/conversations/${selected.id}/messages`, "POST", body);
       setMessages((l) => (l.some((m) => m.id === r.data.id) ? l : [...l, r.data]));
       setNewMessage("");
+      clearFile();
+      setError("");
     } catch (e) {
       setError(errorMessage(e));
+    } finally {
+      setSending(false);
     }
   }
 
@@ -299,9 +345,10 @@ function Inbox() {
   const totalUnread = conversations.reduce((t, c) => t + (c.unread_count ?? 0), 0);
   const selectedUser = selected ? other(selected) : undefined;
   const selectedOnline = isOnline(selectedUser);
+  const file = picked && picked.conv === selected?.id ? picked.file : null;
 
   return (
-    <div className="flex h-[calc(100vh-260px)] min-h-[600px] overflow-hidden rounded-[20px] bg-white">
+    <div className="flex h-[calc(100dvh-200px)] min-h-[420px] overflow-hidden rounded-[20px] bg-white md:h-[calc(100dvh-150px)]">
       {/* ======================= LISTE ======================= */}
       <aside className={`w-full shrink-0 flex-col border-r border-line md:flex md:w-[340px] ${selected ? "hidden" : "flex"}`}>
         <div className="border-b border-line p-5">
@@ -485,9 +532,10 @@ function Inbox() {
                     const mine = m.sender_id === me.id;
                     return (
                       <div key={m.id} className={`group flex ${mine ? "justify-end" : "justify-start"}`}>
-                        <div className={`relative max-w-[75%] rounded-2xl px-3.5 py-2 sm:max-w-[60%] ${mine ? "rounded-br-sm bg-brand text-white" : "rounded-bl-sm border border-line bg-white"}`}>
-                          <div className="flex flex-wrap items-end justify-end gap-x-2">
-                            <p className="min-w-0 text-sm leading-5 break-words whitespace-pre-wrap">{m.message}</p>
+                        <div className={`relative max-w-[75%] rounded-2xl px-3.5 py-2 sm:max-w-[60%] ${m.attachment ? "pt-1.5 pl-1.5 pr-1.5" : ""} ${mine ? "rounded-br-sm bg-brand text-white" : "rounded-bl-sm border border-line bg-white"}`}>
+                          {m.attachment && <AttachmentView file={m.attachment} mine={mine} />}
+                          <div className={`flex flex-wrap items-end justify-end gap-x-2 ${m.attachment ? "mt-1 px-2" : ""}`}>
+                            {m.message && <p className="min-w-0 text-sm leading-5 break-words whitespace-pre-wrap">{m.message}</p>}
                             <span className={`flex shrink-0 items-center gap-1 text-[10px] leading-4 ${mine ? "text-white/70" : "text-muted"}`}>
                               {new Date(m.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
                               {mine && (
@@ -517,7 +565,65 @@ function Inbox() {
 
             <div className="shrink-0 border-t border-line p-4">
               {error && <p className="mx-auto mb-2 max-w-4xl text-sm text-red-700">{error}</p>}
-              <div className="mx-auto flex max-w-4xl items-center gap-3">
+              {file && (
+                <div className="mx-auto mb-3 flex max-w-4xl items-center gap-3 rounded-2xl border border-line bg-paper p-2 pr-3">
+                  {filePreview ? (
+                    // Aperçu local (blob:) du fichier choisi.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={filePreview} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
+                  ) : (
+                    <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-white">
+                      <FileText size={22} className="text-brand" />
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{file.name}</span>
+                    <span className="text-xs text-muted">{fileSize(file.size)} · ajoutez un message si vous voulez</span>
+                  </span>
+                  <button type="button" onClick={clearFile} aria-label="Retirer le fichier" className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-white hover:text-ink">
+                    <X size={16} />
+                  </button>
+                </div>
+              )}
+              <div className="mx-auto flex max-w-4xl items-center gap-2 sm:gap-3">
+                <div className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setAttachMenu((v) => !v)}
+                    aria-label="Joindre une photo ou un document"
+                    aria-expanded={attachMenu}
+                    className="grid size-12 cursor-pointer place-items-center rounded-full border border-line bg-paper text-muted hover:bg-white hover:text-ink"
+                  >
+                    <Paperclip size={18} />
+                  </button>
+                  {attachMenu && (
+                    <>
+                      <button type="button" aria-label="Fermer" onClick={() => setAttachMenu(false)} className="fixed inset-0 z-10 cursor-default" />
+                      <div role="menu" className="absolute bottom-14 left-0 z-20 w-60 overflow-hidden rounded-2xl border border-line bg-white py-1.5 shadow-xl">
+                        <button type="button" role="menuitem" onClick={() => {
+                            // Caméra dans la page (ordinateur et téléphone) ; sinon l'appareil photo du système.
+                            if (canUseCamera()) {
+                              setAttachMenu(false);
+                              setCamera(true);
+                            } else cameraInput.current?.click();
+                          }} className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-paper">
+                          <span className="grid size-8 place-items-center rounded-full bg-[#fde8e8] text-[#c0392b]"><Camera size={16} /></span> Prendre une photo
+                        </button>
+                        <button type="button" role="menuitem" onClick={() => imageInput.current?.click()} className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-paper">
+                          <span className="grid size-8 place-items-center rounded-full bg-[#e8f0fd] text-[#2557a7]"><ImageIcon size={16} /></span> Photo ou image
+                        </button>
+                        <button type="button" role="menuitem" onClick={() => docInput.current?.click()} className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-paper">
+                          <span className="grid size-8 place-items-center rounded-full bg-[#e2f3e5] text-[#1e7b3a]"><FileText size={16} /></span> Document
+                        </button>
+                        <p className="px-4 pt-1 pb-2 text-[11px] text-muted">Photos, PDF, Word, Excel · 10 Mo max.</p>
+                      </div>
+                    </>
+                  )}
+                  {camera && <CameraCapture onPhoto={(f) => pickFile(f)} onClose={() => setCamera(false)} onFallback={() => imageInput.current?.click()} />}
+                  <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => pickFile(e.target.files?.[0])} />
+                  <input ref={imageInput} type="file" accept={ACCEPT_IMAGES} hidden onChange={(e) => pickFile(e.target.files?.[0])} />
+                  <input ref={docInput} type="file" accept={ACCEPT_DOCUMENTS} hidden onChange={(e) => pickFile(e.target.files?.[0])} />
+                </div>
                 <label htmlFor="chat-input" className="sr-only">
                   Votre message
                 </label>
@@ -529,9 +635,9 @@ function Inbox() {
                   maxLength={5000}
                   placeholder="Écrivez votre message…"
                   autoComplete="off"
-                  className="h-12 flex-1 rounded-full border border-line bg-paper px-5 text-sm focus:border-brand/60 focus:bg-white focus:outline-none"
+                  className="h-12 min-w-0 flex-1 rounded-full border border-line bg-paper px-5 text-sm focus:border-brand/60 focus:bg-white focus:outline-none"
                 />
-                <button type="button" onClick={send} disabled={!newMessage.trim()} className="btn btn-primary h-12 px-6">
+                <button type="button" onClick={send} disabled={(!newMessage.trim() && !file) || sending} className="btn btn-primary h-12 px-4 sm:px-6">
                   <span className="hidden sm:inline">Envoyer</span> <Send size={16} />
                 </button>
               </div>

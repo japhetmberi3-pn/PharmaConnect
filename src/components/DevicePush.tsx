@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
-import { Bell, BellOff, BellRing, X } from "lucide-react";
+import { BellOff, BellRing, X } from "lucide-react";
 import { errorMessage } from "@/lib/api";
+import { Switch } from "@/components/Switch";
 import { disablePush, enablePush, pushState, sendTestPush, type PushState } from "@/lib/push";
 
 const DISMISS_KEY = "pc_push_prompt_dismissed";
@@ -31,7 +32,7 @@ const HINT: Record<Exclude<PushState, "on" | "off">, string> = {
   unavailable: "Les notifications sur l'appareil ne sont pas encore activées sur le serveur PharmaConnect.",
 };
 
-/** Carte « Notifications sur cet appareil » (pages Notifications et Profil). */
+/** Carte « Notifications sur cet appareil » (onglet Réglages de la page Notifications). */
 export function DevicePushCard() {
   const [state, setState] = usePush();
   const [busy, setBusy] = useState(false);
@@ -68,27 +69,68 @@ export function DevicePushCard() {
             : "Recevez une alerte comme un message dès qu'il se passe quelque chose : nouvelle commande, commande prête, nouveau message…"}
         </p>
         {state && state !== "on" && state !== "off" && <p className="mt-2 rounded-xl bg-paper px-3 py-2 text-sm">{HINT[state]}</p>}
-        {note && <p className={`mt-2 text-sm ${note.ok ? "text-[#1e7b3a]" : "text-red-600"}`}>{note.text}</p>}
-      </div>
-      <div className="flex shrink-0 flex-wrap gap-2">
-        {state === null && <span className="text-sm text-muted">Vérification…</span>}
-        {state === "off" && (
-          <button disabled={busy} onClick={() => run(enablePush, "Notifications activées sur cet appareil.")} className="btn btn-primary">
-            <Bell size={16} /> Activer
+        {on && (
+          <button disabled={busy} onClick={() => run(sendTestPush, "Notification de test envoyée : elle arrive dans quelques secondes.")} className="mt-2 cursor-pointer text-sm font-medium text-brand underline-offset-2 hover:underline disabled:opacity-50">
+            Envoyer une alerte de test
           </button>
         )}
-        {on && (
+        {note && <p className={`mt-2 text-sm ${note.ok ? "text-[#1e7b3a]" : "text-red-600"}`}>{note.text}</p>}
+      </div>
+      <div className="flex shrink-0 items-center gap-3 sm:pt-1">
+        {state === null ? (
+          <span className="text-sm text-muted">Vérification…</span>
+        ) : (
           <>
-            <button disabled={busy} onClick={() => run(sendTestPush, "Notification de test envoyée : elle arrive dans quelques secondes.")} className="btn btn-secondary">
-              Tester
-            </button>
-            <button disabled={busy} onClick={() => run(async () => (await disablePush(), "off" as const), "Notifications désactivées sur cet appareil.")} className="btn btn-secondary">
-              Désactiver
-            </button>
+            <span className={`text-sm font-medium ${on ? "text-[#1e7b3a]" : "text-muted"}`}>{on ? "Activées" : "Désactivées"}</span>
+            <Switch
+              checked={on}
+              label="Notifications sur cet appareil"
+              disabled={busy || (state !== "on" && state !== "off")}
+              onChange={(v) =>
+                v
+                  ? run(enablePush, "Notifications activées sur cet appareil.")
+                  : run(async () => (await disablePush(), "off" as const), "Notifications désactivées sur cet appareil.")
+              }
+            />
           </>
         )}
       </div>
     </section>
+  );
+}
+
+/** Ligne compacte « Alertes sur cet appareil » + interrupteur (panneau de la cloche). */
+export function DevicePushToggle() {
+  const [state, setState] = usePush();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (state === null || state === "unsupported") return null;
+  const on = state === "on";
+  const toggle = async (v: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (v) setState(await enablePush());
+      else {
+        await disablePush();
+        setState("off");
+      }
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="border-t border-line px-4 py-2.5">
+      <div className="flex items-center gap-3">
+        {on ? <BellRing size={16} className="shrink-0 text-[#1e7b3a]" /> : <BellOff size={16} className="shrink-0 text-muted" />}
+        <span className="min-w-0 flex-1 text-sm">Alertes sur cet appareil</span>
+        <Switch checked={on} label="Alertes sur cet appareil" disabled={busy || (state !== "on" && state !== "off")} onChange={toggle} />
+      </div>
+      {state !== "on" && state !== "off" && <p className="mt-1 text-xs text-muted">{HINT[state]}</p>}
+      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+    </div>
   );
 }
 
@@ -100,7 +142,7 @@ export function DevicePushPrompt() {
   const [hidden, setHidden] = useState(() => typeof window === "undefined" || window.localStorage.getItem(DISMISS_KEY) === "1");
   const [busy, setBusy] = useState(false);
 
-  if (hidden || state !== "off" || pathname === "/notifications" || pathname === "/profil") return null;
+  if (hidden || state !== "off" || pathname === "/notifications" || pathname === "/profil" || pathname === "/messages") return null;
   const dismiss = () => {
     window.localStorage.setItem(DISMISS_KEY, "1");
     setHidden(true);
@@ -111,7 +153,7 @@ export function DevicePushPrompt() {
       <BellRing size={20} className="shrink-0 text-brand" />
       <p className="min-w-0 flex-1 text-sm">
         <span className="font-medium">Ne manquez rien :</span> recevez vos commandes et messages en notification sur cet appareil.{" "}
-        <Link href="/notifications" className="text-muted underline">En savoir plus</Link>
+        <Link href="/notifications?tab=reglages" className="text-muted underline">Réglages</Link>
       </p>
       <button
         disabled={busy}

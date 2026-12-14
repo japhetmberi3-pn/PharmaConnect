@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { recordActivity } from "@/lib/activity";
 import { useAuth } from "@/components/AuthProvider";
 import { ProductGrid } from "@/components/ProductCard";
 import { Alert, Empty, Section, Spinner } from "@/components/ui";
@@ -10,7 +11,8 @@ import { api, errorMessage } from "@/lib/api";
 import { parseDetails } from "@/lib/format";
 import type { Pharmacy } from "@/lib/types";
 import { idFromParam } from "@/lib/links";
-import { Navigation } from "lucide-react";
+import { Moon, Navigation } from "lucide-react";
+import { dutyPeriod, dutyUntil } from "@/lib/duty";
 import { RouteMap } from "@/components/maps/RouteMap";
 import { directionsUrl, positionOf } from "@/lib/geo";
 import { CertifiedBadge } from "@/components/CertifiedBadge";
@@ -32,6 +34,12 @@ function Detail({ initial }: { initial: Pharmacy | null }) {
     if (id === null || initial?.id === id) return;
     api<Pharmacy>(`/shops/${id}`).then(setPharmacy).catch((e) => setError(errorMessage(e)));
   }, [id, initial]);
+
+  // Historique personnel : pharmacie consultée.
+  const viewedId = pharmacy?.id;
+  useEffect(() => {
+    if (viewedId) recordActivity({ type: "pharmacy", id: viewedId });
+  }, [viewedId]);
 
   if (id === null) return <Alert>Pharmacie introuvable.</Alert>;
   if (error) return <Alert>{error}</Alert>;
@@ -60,6 +68,14 @@ function Detail({ initial }: { initial: Pharmacy | null }) {
             <div className="mt-2">
               <CertifiedBadge certifiedAt={pharmacy.certified_at} />
             </div>
+          )}
+          {pharmacy.next_duty && (
+            <p className={`mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium ${pharmacy.on_duty ? "bg-[#e2f3e5] text-[#1e7b3a]" : "bg-paper text-ink"}`}>
+              <Moon size={15} />
+              {pharmacy.on_duty
+                ? `De garde ${dutyUntil(pharmacy.next_duty.ends_at)}`
+                : `Prochaine garde : ${dutyPeriod(pharmacy.next_duty.starts_at, pharmacy.next_duty.ends_at)}`}
+            </p>
           )}
           {text && <p className="mt-3 max-w-2xl text-[15px] leading-relaxed whitespace-pre-line text-muted">{text}</p>}
         </div>

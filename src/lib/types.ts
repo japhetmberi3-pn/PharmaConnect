@@ -29,6 +29,10 @@ export interface Pharmacy {
   longitude?: number | null;
   /** Distance au visiteur en km, avec « autour de moi » (?lat=&lng=). */
   distance_km?: number | null;
+  /** De garde en ce moment (calendrier publié par PharmaConnect). */
+  on_duty?: boolean;
+  /** Garde en cours ou prochaine garde (fiche de la pharmacie). */
+  next_duty?: { starts_at: string; ends_at: string; note: string | null } | null;
   created_at: string;
   updated_at: string;
   products?: Medicine[];
@@ -98,11 +102,22 @@ export interface Order {
   delivery_note: string | null;
   delivery_date: string | null;
   delivery_time: string | null;
+  /** Livraison : to_assign, assigned, on_the_way, delivered, failed. */
+  delivery_status?: DeliveryStatus | null;
+  /** Code à 4 chiffres que le client donne au livreur (visible seulement par le client). */
+  delivery_code?: string | null;
+  delivery_fee?: number;
+  out_for_delivery_at?: string | null;
+  delivered_at?: string | null;
+  delivery_failed_reason?: string | null;
+  courier?: { id: number; name: string; phone: string; vehicle: string | null } | null;
   created_at: string;
   updated_at: string;
   user?: User;
   items: OrderItem[];
 }
+
+export type DeliveryStatus = "to_assign" | "assigned" | "on_the_way" | "delivered" | "failed";
 
 /** Mode de paiement proposé au client (GET /payment-methods?all=1). */
 export interface PaymentMethodOption {
@@ -146,9 +161,19 @@ export interface ChatMessage {
   conversation_id: number;
   sender_id: number;
   message: string;
+  /** Pièce jointe (photo, image, document) : `url` est une route de l'API, à ouvrir avec le jeton. */
+  attachment?: ChatAttachment | null;
   read_at: string | null;
   created_at: string;
   sender?: User;
+}
+
+export interface ChatAttachment {
+  name: string;
+  mime: string;
+  size: number;
+  is_image: boolean;
+  url: string;
 }
 
 /** Suivi d'un e-mail envoyé par le Gmail expéditeur (EmailLog côté backend). */
@@ -268,4 +293,14 @@ export interface AdminDashboard {
   chiffre_affaires: number;
   ventes_mensuelles: MonthlySales[];
   commandes_mensuelles: MonthlyOrders[];
+}
+
+/** Une période de garde publiée (GET /duty). */
+export interface DutyShift {
+  id: number;
+  starts_at: string;
+  ends_at: string;
+  note: string | null;
+  current: boolean;
+  shop: Pick<Pharmacy, "id" | "name" | "description" | "latitude" | "longitude" | "certified_at"> | null;
 }

@@ -33,11 +33,11 @@ export const HISTORY_TYPES: { key: HistoryType; label: string }[] = [
 ];
 
 /** Regroupe les événements par jour (« Aujourd'hui », « Hier », « lundi 8 décembre »), dans l'ordre reçu. */
-export function groupByDay(events: HistoryEvent[], now: Date = new Date()): { day: string; label: string; events: HistoryEvent[] }[] {
+export function groupByDay<T extends { at: string }>(events: T[], now: Date = new Date()): { day: string; label: string; events: T[] }[] {
   const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const today = key(now);
   const yesterday = key(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  const groups: { day: string; label: string; events: HistoryEvent[] }[] = [];
+  const groups: { day: string; label: string; events: T[] }[] = [];
   for (const e of events) {
     const d = new Date(e.at);
     const day = key(d);

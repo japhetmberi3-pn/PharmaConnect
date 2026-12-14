@@ -28,3 +28,25 @@ describe("service worker", () => {
     }
   });
 });
+
+describe("cloche des notifications", () => {
+  it("compteur comme dans les grandes applications", async () => {
+    const { badge } = await import("@/lib/notify");
+    assert.equal(badge(0), null);
+    assert.equal(badge(3), "3");
+    assert.equal(badge(9), "9");
+    assert.equal(badge(10), "9+");
+  });
+
+  it("titre, icône et lien selon le type", async () => {
+    const { kindOf, linkOf, titleOf } = await import("@/lib/notify");
+    const n = (data: Record<string, unknown>) => ({ id: "x", read_at: null, created_at: "", data: { type: "", message: "m", ...data } });
+    assert.equal(kindOf(n({ type: "new_order" })), "order");
+    assert.equal(kindOf(n({ type: "message_received" })), "message");
+    assert.equal(kindOf(n({ type: "inconnu" })), "other");
+    assert.equal(titleOf(n({ type: "stock_report" })), "État du stock");
+    assert.equal(titleOf(n({ type: "announcement", title: "Fermeture exceptionnelle" })), "Fermeture exceptionnelle");
+    assert.equal(linkOf(n({ url: "/commandes/4" })), "/commandes/4");
+    for (const bad of ["https://pirate.example", "//pirate.example", "/\\pirate", 42, undefined]) assert.equal(linkOf(n({ url: bad })), "/notifications");
+  });
+});

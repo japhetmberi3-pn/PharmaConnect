@@ -13,6 +13,7 @@ import { api, errorMessage } from "@/lib/api";
 import { formatDate, formatPrice, isPharmacist, orderTotal, STATUS_LABEL } from "@/lib/format";
 import type { Order, OrderStatus } from "@/lib/types";
 import { productHref } from "@/lib/links";
+import { DeliveryTracker } from "@/components/orders/DeliveryTracker";
 
 const FLOW: OrderStatus[] = ["pending", "confirmed", "preparing", "shipped", "delivered"];
 
@@ -108,6 +109,8 @@ function Detail() {
       ) : (
         <div className="mt-8 border-t-2 border-stone-300 pt-2.5 text-sm text-muted">Annulée</div>
       )}
+
+      <DeliveryTracker order={order} isOwner={order.user_id === user?.id} />
 
       {error && (
         <div className="mt-6">

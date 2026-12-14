@@ -29,3 +29,18 @@ describe("historique des commandes du client (30 jours)", () => {
     assert.equal(historyExpiry("delivered", null), null);
   });
 });
+
+describe("historique personnel (façon Google)", () => {
+  it("n’ouvre que des pages du site", async () => {
+    const { isInternal } = await import("@/lib/activity");
+    assert.equal(isInternal("/produits/12"), true);
+    assert.equal(isInternal("/recherche?q=doliprane"), true);
+    for (const bad of ["https://pirate.example", "//pirate.example", "/\\pirate.example", "javascript:alert(1)"]) assert.equal(isInternal(bad), false, bad);
+  });
+
+  it("regroupe aussi les entrées de l’historique par jour", () => {
+    const now = new Date(2026, 11, 13, 15);
+    const items = [{ id: 1, at: new Date(2026, 11, 13, 9).toISOString() }, { id: 2, at: new Date(2026, 11, 12, 9).toISOString() }];
+    assert.deepEqual(groupByDay(items, now).map((g) => [g.label, g.events.map((e) => e.id)]), [["Aujourd’hui", [1]], ["Hier", [2]]]);
+  });
+});

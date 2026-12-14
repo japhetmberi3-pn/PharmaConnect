@@ -29,6 +29,8 @@ export type SiteInfo = {
     maintenance_message?: string | null;
     client_registration_open?: boolean;
     delivery_enabled?: boolean;
+    /** Frais ajoutés à une livraison à domicile (FCFA), payés au livreur. */
+    delivery_fee?: number;
     min_order_amount?: number;
     max_quantity_per_item?: number;
     low_stock_threshold?: number;

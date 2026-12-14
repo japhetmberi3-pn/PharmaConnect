@@ -7,7 +7,7 @@ import { api, errorMessage } from "@/lib/api";
 import { detail } from "@/lib/format";
 import type { Pharmacy } from "@/lib/types";
 import { pharmacyHref } from "@/lib/links";
-import { LocateFixed, Map as MapIcon, Navigation, Phone, Store } from "lucide-react";
+import { ChevronRight, LocateFixed, Map as MapIcon, Moon, Navigation, Phone, Store } from "lucide-react";
 import { OpenBadge } from "@/components/OpenBadge";
 import { openingStatus } from "@/lib/hours";
 import { PharmaciesMap } from "@/components/maps/PharmaciesMap";
@@ -74,6 +74,20 @@ function List() {
         </div>
       </PageTitle>
 
+      {(() => {
+        const onDuty = pharmacies.filter((p) => p.on_duty).length;
+        return (
+          <Link href="/garde" className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-sm hover:bg-paper">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#e2f3e5] text-[#1e7b3a]"><Moon size={17} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="font-medium">{onDuty ? `${onDuty} pharmacie${onDuty > 1 ? "s" : ""} de garde en ce moment` : "Pharmacies de garde"}</span>
+              <span className="text-muted"> · nuit, week-end et jours fériés</span>
+            </span>
+            <ChevronRight size={18} className="shrink-0 text-muted" />
+          </Link>
+        );
+      })()}
+
       {geoError && (
         <div className="mb-4">
           <Alert>{geoError}</Alert>
@@ -120,6 +134,11 @@ function List() {
                       {p.distance_km != null && <> · <strong className="font-medium text-ink">{formatDistance(p.distance_km)}</strong></>}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+                      {p.on_duty && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#e2f3e5] px-2 py-0.5 font-semibold text-[#1e7b3a]">
+                          <Moon size={12} /> De garde
+                        </span>
+                      )}
                       <OpenBadge hours={hours} />
                       {hours && <span>{hours}</span>}
                     </div>

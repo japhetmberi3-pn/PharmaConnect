@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           // Position : seulement pour ce site (carte, « Autour de moi », itinéraire) ; pas de caméra ni micro.
-          { key: "Permissions-Policy", value: "geolocation=(self), camera=(), microphone=(), payment=()" },
+          { key: "Permissions-Policy", value: "geolocation=(self), camera=(self), microphone=(), payment=()" },
         ],
       },
     ];
