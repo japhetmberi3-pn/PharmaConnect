@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { disablePush } from "@/lib/push";
-import { api, getToken, setToken } from "@/lib/api";
+import { api, ApiError, getToken, setToken } from "@/lib/api";
 import { useHydrated } from "@/lib/hooks";
 import type { Role, User } from "@/lib/types";
 
@@ -36,8 +36,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (getToken()) {
         try {
           setUser((await api<{ user: User }>("/user")).user);
-        } catch {
-          setToken(null);
+        } catch (e) {
+          // Hors connexion sans copie locale : on garde la session (seul un refus du serveur déconnecte).
+          if (!(e instanceof ApiError && e.status === 0)) setToken(null);
         }
       }
       setReady(true);

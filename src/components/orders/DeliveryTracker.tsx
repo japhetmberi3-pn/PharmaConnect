@@ -35,7 +35,8 @@ export function DeliveryTracker({ order, isOwner }: { order: Order; isOwner: boo
         <h2 className="font-semibold">Suivi de la livraison</h2>
         {(order.delivery_fee ?? 0) > 0 && (
           <span className="ml-auto text-sm text-muted">
-            Frais de livraison : <span className="font-medium text-ink">{formatPrice(order.delivery_fee ?? 0)}</span>
+            {order.delivery_method_name ? `${order.delivery_method_name} · ` : "Frais de livraison : "}
+            <span className="font-medium text-ink">{formatPrice(order.delivery_fee ?? 0)}</span>
           </span>
         )}
       </div>

@@ -35,7 +35,7 @@ export function OrderTable({ orders, showClient = false, showExpiry = false }: {
                     {o.items.map((i) => `${i.quantity} × ${i.product?.name ?? "Produit supprimé"}`).join(", ")}
                   </span>
                   <span className="block truncate text-xs text-muted">
-                    {o.order_type === "delivery" ? "Livraison" : "Retrait"}
+                    {o.order_type === "delivery" ? "Livraison à domicile" : "Retrait en pharmacie"}
                     {pharmacies && ` · ${pharmacies}`}
                   </span>
                   {expiry && <span className="block text-xs text-muted">Visible jusqu’au {expiry.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</span>}

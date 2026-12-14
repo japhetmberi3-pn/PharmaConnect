@@ -1,3 +1,4 @@
+import { announceCopy, clearOfflineData, isOnline, readCopy, saveCopy } from "./offline";
 // Client HTTP vers l'API Laravel (Sanctum, authentification par token Bearer).
 
 export const API_URL = (
@@ -19,7 +20,10 @@ export function getToken(): string | null {
 
 export function setToken(token: string | null) {
   if (token) window.localStorage.setItem(TOKEN_KEY, token);
-  else window.localStorage.removeItem(TOKEN_KEY);
+  else {
+    window.localStorage.removeItem(TOKEN_KEY);
+    clearOfflineData(); // copies locales du compte qui part
+  }
 }
 
 export class ApiError extends Error {
@@ -90,10 +94,27 @@ export async function api<T>(path: string, method: Method = "GET", body?: unknow
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     });
   } catch {
+    // Pas de réseau : relit la dernière copie locale d'une lecture.
+    if (method === "GET") {
+      const copy = readCopy<T>(path);
+      if (copy) {
+        announceCopy(copy.at);
+        return copy.data;
+      }
+    }
+    if (!isOnline()) {
+      throw new ApiError(
+        0,
+        method === "GET"
+          ? "Vous êtes hors connexion et cette page n'a pas encore été enregistrée sur cet appareil."
+          : "Vous êtes hors connexion : cette action demande Internet. Réessayez quand la connexion revient.",
+      );
+    }
     throw new ApiError(0, `Impossible de joindre le serveur (${API_URL}). Vérifiez que le backend est démarré sur ce port.`);
   }
 
   const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (res.ok && method === "GET") saveCopy(path, data);
 
   if (!res.ok) {
     if (res.status === 401) setToken(null);

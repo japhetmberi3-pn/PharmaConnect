@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BadgeCheck, Loader2, MapPin, Pill, ShieldCheck } from "lucide-react";
 import { Logo } from "./Logo";
+import { OfflineBar } from "./Offline";
 import { MaintenanceGate, SiteBanner } from "./SiteChrome";
 import { useSiteInfo } from "@/lib/site";
 import { isGuestPath, loginRedirect } from "@/lib/access";
@@ -36,6 +37,7 @@ export function GuestShell({ children, ready }: { children: React.ReactNode; rea
 
   return (
     <div className="flex min-h-screen flex-1 flex-col bg-paper">
+      <OfflineBar />
       <SiteBanner />
       <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-[minmax(0,1fr)] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-10 lg:py-10">
         <Welcome />

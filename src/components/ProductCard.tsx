@@ -6,6 +6,7 @@ import { CATEGORIES, splitCategory } from "@/lib/categories";
 import { formatPrice, LOW_STOCK, timeAgo } from "@/lib/format";
 import type { Medicine } from "@/lib/types";
 import { ReserveButton } from "./OfferList";
+import { DescriptionButton } from "./DescriptionButton";
 import { pharmacyHref, productHref } from "@/lib/links";
 import { CertifiedBadge } from "./CertifiedBadge";
 
@@ -93,7 +94,10 @@ export function ProductCard({ medicine: m, showPharmacy = true }: { medicine: Me
             </p>
             <span className="text-[11px] text-muted">{timeAgo(m.updated_at)}</span>
           </div>
-          <ReserveButton medicine={m} primary />
+          <div className="space-y-2">
+            <ReserveButton medicine={m} primary />
+            <DescriptionButton medicine={m} />
+          </div>
         </div>
       </div>
     </li>

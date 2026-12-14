@@ -52,6 +52,16 @@ export function SearchResults() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [term]);
 
+  // « Vouliez-vous dire » : mots proches du catalogue quand la saisie contient une faute.
+  const [similar, setSimilar] = useState<{ q: string; items: string[] } | null>(null);
+  useEffect(() => {
+    if (category || q.length < 3) return;
+    api<{ suggestions: { text: string }[] }>(`/products/suggest?q=${encodeURIComponent(q)}`)
+      .then((r) => setSimilar({ q, items: r.suggestions.map((x) => x.text) }))
+      .catch(() => setSimilar({ q, items: [] }));
+  }, [category, q]);
+  const didYouMean = similar?.q === q && !category ? similar.items : [];
+
   const filtered = useMemo(() => {
     if (!results) return [];
     const max = Number(maxPrice);
@@ -108,6 +118,17 @@ export function SearchResults() {
               </p>
             )}
           </div>
+
+          {didYouMean.length > 0 && results && filtered.length < 3 && (
+            <p className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted">Vouliez-vous dire :</span>
+              {didYouMean.map((t) => (
+                <Link key={t} href={`/recherche?q=${encodeURIComponent(t)}`} className="pill bg-brand-soft font-medium text-brand hover:bg-lime">
+                  {t}
+                </Link>
+              ))}
+            </p>
+          )}
 
           <div className="mt-6 grid gap-8 lg:grid-cols-[200px_1fr] lg:gap-10">
             <aside className="space-y-5 text-sm lg:sticky lg:top-6 lg:self-start">

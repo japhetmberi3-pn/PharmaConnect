@@ -161,3 +161,17 @@ body {
   border-radius: 9999px;
   background: rgb(255 255 255 / 0.18);
 }
+
+/* Aide guidée : bouton qui pulse doucement, et halo autour de l'élément expliqué. */
+@keyframes help-pulse {
+  0%, 100% { box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(217, 240, 107, 0.7); }
+  50% { box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.45), 0 0 0 12px rgba(217, 240, 107, 0); }
+}
+.help-pulse { animation: help-pulse 2s ease-in-out infinite; }
+.help-pulse:hover { animation: none; }
+.help-hole {
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55), 0 0 0 3px #d9f06b;
+}
+@media (prefers-reduced-motion: reduce) {
+  .help-pulse { animation: none; }
+}

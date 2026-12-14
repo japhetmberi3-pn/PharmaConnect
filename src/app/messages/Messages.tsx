@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowLeft, Camera, FileText, ImageIcon, Paperclip, Plus, Search, Send, X } from "lucide-react";
+import { ArrowLeft, Camera, Clock3, FileText, ImageIcon, Paperclip, Plus, Search, Send, X } from "lucide-react";
 import { CameraCapture, canUseCamera } from "@/components/CameraCapture";
 import { ACCEPT_DOCUMENTS, ACCEPT_IMAGES, AttachmentView, checkAttachment, fileSize } from "@/components/ChatAttachment";
 import { useAuth } from "@/components/AuthProvider";
@@ -11,6 +11,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { api, errorMessage } from "@/lib/api";
 import echo from "@/lib/echo";
 import type { ChatMessage, ChatUser, Conversation, User } from "@/lib/types";
+import { outbox, queue, type Pending } from "@/lib/offline";
 
 /*
  * Messagerie : même fonctionnement que ShopX (pages /Messageries),
@@ -64,6 +65,7 @@ function Inbox() {
   const [selected, setSelected] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [newMessage, setNewMessage] = useState("");
+  const pending = usePending();
   const [searchTerm, setSearchTerm] = useState("");
   const [contacts, setContacts] = useState<ChatUser[] | null>(null);
   const [creating, setCreating] = useState(false);
@@ -281,6 +283,17 @@ function Inbox() {
     const file = picked && picked.conv === selected?.id ? picked.file : null;
     const text = newMessage.trim();
     if (!selected || (!text && !file) || sending) return;
+    // Hors connexion : le texte est mis en file d'attente et part dès le retour du réseau.
+    if (!navigator.onLine) {
+      if (file) {
+        setError("Hors connexion : les photos et documents ne partent qu'avec Internet. Retirez le fichier pour envoyer le texte plus tard.");
+        return;
+      }
+      queue(`/conversations/${selected.id}/messages`, { message: text }, `Message à ${selected.participants.find((u) => u.id !== me.id)?.name ?? "votre correspondant"}`);
+      setNewMessage("");
+      setError("");
+      return;
+    }
     setSending(true);
     try {
       let body: unknown = { message: text };
@@ -559,6 +572,18 @@ function Inbox() {
                     );
                   })
                 )}
+                {pending
+                  .filter((p) => p.path === `/conversations/${selected.id}/messages`)
+                  .map((p) => (
+                    <div key={p.id} className="flex justify-end">
+                      <div className="max-w-[75%] rounded-2xl rounded-br-sm border border-dashed border-brand/40 bg-brand-soft px-3.5 py-2 sm:max-w-[60%]">
+                        <p className="text-sm leading-5 break-words whitespace-pre-wrap">{(p.body as { message: string }).message}</p>
+                        <p className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-muted">
+                          <Clock3 size={10} aria-hidden="true" /> En attente du réseau
+                        </p>
+                      </div>
+                    </div>
+                  ))}
                 <div ref={endRef} />
               </div>
             </div>
@@ -650,4 +675,17 @@ function Inbox() {
       </section>
     </div>
   );
+}
+
+
+/** Messages écrits hors connexion, pas encore envoyés. */
+function usePending(): Pending[] {
+  const [list, setList] = useState<Pending[]>([]);
+  useEffect(() => {
+    const sync = () => setList(outbox());
+    sync();
+    window.addEventListener("pc:outbox", sync);
+    return () => window.removeEventListener("pc:outbox", sync);
+  }, []);
+  return list;
 }

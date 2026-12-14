@@ -17,6 +17,8 @@ import { isPharmacist, ROLE_LABEL } from "@/lib/format";
 import type { CartItem, User } from "@/lib/types";
 import { MaintenanceGate, SiteBanner } from "./SiteChrome";
 import { SiteFooter } from "./SiteFooter";
+import { OfflineBar, OfflineSync } from "./Offline";
+import { HelpTour } from "./HelpTour";
 import { textFor } from "@/lib/texts";
 import { useSiteInfo } from "@/lib/site";
 
@@ -28,6 +30,10 @@ import { useSiteInfo } from "@/lib/site";
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, ready } = useAuth();
+  const path = usePathname() ?? "";
+
+  // Espace livreur : page autonome (lien personnel + code PIN), sans compte PharmaConnect.
+  if (path === "/livreur" || path.startsWith("/livreur/")) return <>{children}</>;
 
   // PharmaConnect est réservé aux comptes connectés.
   if (!user) return <GuestShell ready={ready}>{children}</GuestShell>;
@@ -242,7 +248,7 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
         </button>
       </div>
 
-      <nav aria-label="Modules" className="mb-5 flex shrink-0 flex-col">
+      <nav aria-label="Modules" data-tour="menu" className="mb-5 flex shrink-0 flex-col">
         {groups.map((g) => (
           <div key={g.label} className="mb-1">
             <p className="px-3 pt-3 pb-1 text-[10.5px] font-semibold tracking-[0.08em] text-white/45 uppercase">{g.label}</p>
@@ -288,7 +294,9 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
 
   return (
     <>
+      <OfflineBar />
       <SiteBanner />
+      <OfflineSync />
       <div className="mx-auto flex w-full max-w-[1600px] flex-1 gap-6 p-3 sm:p-5 lg:p-6 print:block print:max-w-none print:p-0">
         {/* Barre latérale : fixe sur grand écran, tiroir sur mobile */}
         <div className="sticky top-6 hidden h-[calc(100vh-48px)] lg:block print:hidden">{sidebar}</div>
@@ -316,6 +324,7 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
                 if (q) router.push(`/recherche?q=${encodeURIComponent(q)}`);
               }}
               className="relative hidden md:block"
+              data-tour="search-top"
             >
               <Search size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" />
               <input name="q" placeholder="Rechercher un médicament…" aria-label="Rechercher un médicament" className="h-12 w-72 rounded-full border border-line bg-white pr-4 pl-11 text-sm focus:border-brand/60 focus:outline-none xl:w-80" />
@@ -325,7 +334,7 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
               <MessageCircle size={20} strokeWidth={1.8} />
               {counts.msg > 0 && <span className="absolute top-3 right-3 size-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
             </Link>
-            <NotificationBell count={counts.notif} onChange={refreshCounts} />
+            <span data-tour="bell"><NotificationBell count={counts.notif} onChange={refreshCounts} /></span>
 
             <details ref={menuRef} className="relative">
               <summary className="flex cursor-pointer list-none items-center gap-3 rounded-full border border-line py-1 pr-4 pl-1 hover:bg-paper [&::-webkit-details-marker]:hidden">
@@ -360,6 +369,7 @@ function PrivateShell({ user, children }: { user: User; children: React.ReactNod
       </div>
 
       <LiveNotificationToast onPush={onPush} />
+      <HelpTour />
 
       {/* Pied de page sur toute la largeur, sous le menu et le contenu. */}
       <div className="mt-6">

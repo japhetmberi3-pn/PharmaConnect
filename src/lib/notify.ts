@@ -6,6 +6,8 @@ export type NotifKind = "order" | "message" | "stock" | "account" | "support" | 
 export const TYPE_KIND: Record<string, NotifKind> = {
   new_order: "order",
   order_status: "order",
+  delivery: "order",
+  delivery_update: "order",
   product_purchased: "order",
   message_received: "message",
   stock_report: "stock",
@@ -18,6 +20,8 @@ export const TYPE_KIND: Record<string, NotifKind> = {
 export const KIND_TITLE: Record<string, string> = {
   new_order: "Nouvelle commande",
   order_status: "Suivi de commande",
+  delivery: "Votre livraison",
+  delivery_update: "Livraison",
   product_purchased: "Commande enregistrée",
   message_received: "Nouveau message",
   stock_report: "État du stock",

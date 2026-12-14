@@ -13,6 +13,7 @@ import { REFRESH_EVENT } from "./Header";
 import { ProductImage } from "./ProductImage";
 import { Dot } from "./ui";
 import { pharmacyHref, productHref } from "@/lib/links";
+import { useOnline } from "./Offline";
 
 /**
  * Liste d'offres : un médicament proposé par une pharmacie, avec prix,
@@ -118,6 +119,7 @@ export function ReserveButton({ medicine, primary = false }: { medicine: Medicin
   const router = useRouter();
   const [state, setState] = useState<"idle" | "loading" | "added">("idle");
   const [error, setError] = useState<string | null>(null);
+  const online = useOnline();
 
   if (user && user.role !== "client") return primary ? null : <span className="hidden sm:block sm:w-28" />;
 
@@ -147,7 +149,8 @@ export function ReserveButton({ medicine, primary = false }: { medicine: Medicin
       ) : (
         <button
           onClick={reserve}
-          disabled={medicine.stock <= 0 || state === "loading"}
+          disabled={medicine.stock <= 0 || state === "loading" || !online}
+          title={online ? undefined : "Hors connexion : réserver demande Internet (le stock a pu changer)."}
           className={`btn w-full ${primary ? "btn-primary gap-2" : "btn-secondary"}`}
         >
           {primary && medicine.stock > 0 && <ShoppingBag size={15} aria-hidden="true" />}

@@ -6,6 +6,7 @@ import { useAuth } from "./AuthProvider";
 import { useSiteInfo } from "@/lib/site";
 import { isPharmacist } from "@/lib/format";
 import { textFor } from "@/lib/texts";
+import { PaymentAndDeliveryBand } from "./PaymentMarks";
 
 /**
  * Pied de page du site : présentation, liens par rubrique, contacts du support et mentions légales.
@@ -134,6 +135,13 @@ export function SiteFooter({ inset = false }: { inset?: boolean }) {
           )}
         </div>
       </div>
+      {user && (
+        <div className="border-t border-white/10">
+          <div className={`mx-auto px-6 py-4 ${inset ? "" : "max-w-6xl"}`}>
+            <PaymentAndDeliveryBand />
+          </div>
+        </div>
+      )}
       <div className="border-t border-white/10">
         <div className={`mx-auto flex flex-wrap items-center justify-between gap-2 px-6 py-4 text-xs text-white/55 ${inset ? "" : "max-w-6xl"}`}>
           <span>

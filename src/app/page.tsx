@@ -38,7 +38,7 @@ export default function Home() {
               <T k="home.subtitle" />
             </p>
             <div className="mt-7 max-w-2xl">
-              <SearchBar large />
+              <div data-tour="search"><SearchBar large /></div>
             </div>
             <PopularSearches />
           </div>
@@ -60,7 +60,7 @@ export default function Home() {
         ))}
       </ul>
 
-      <section>
+      <section data-tour="categories">
         <div className="mb-4 flex items-baseline justify-between gap-4">
           <h2 className="text-xl font-semibold tracking-tight">Parcourir par besoin</h2>
         </div>

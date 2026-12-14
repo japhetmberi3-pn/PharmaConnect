@@ -107,6 +107,7 @@ export interface Order {
   /** Code à 4 chiffres que le client donne au livreur (visible seulement par le client). */
   delivery_code?: string | null;
   delivery_fee?: number;
+  delivery_method_name?: string | null;
   out_for_delivery_at?: string | null;
   delivered_at?: string | null;
   delivery_failed_reason?: string | null;

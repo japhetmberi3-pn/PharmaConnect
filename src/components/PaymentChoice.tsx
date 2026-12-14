@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Banknote, Smartphone, Wallet } from "lucide-react";
 import { api } from "@/lib/api";
 import type { PaymentMethodOption } from "@/lib/types";
+import { PaymentChips } from "./PaymentMarks";
 
 /*
  * « Choisir un mode de paiement » : cartes cliquables (GET /payment-methods?all=1).
@@ -27,7 +28,13 @@ function loadMethods() {
   return cache;
 }
 
-export function PaymentChoice({ value, onChange, name }: { value: string; onChange: (code: string) => void; name: string }) {
+/** Libellés selon le mode de réception : on ne paie pas « à la livraison » quand on retire en pharmacie. */
+const CASH_TEXT = {
+  purchase: { name: "Payer sur place, à la pharmacie", description: "En espèces ou Mobile Money au comptoir, en récupérant votre commande." },
+  delivery: { name: "Payer à la livraison", description: "En espèces au livreur, quand il vous remet la commande." },
+} as const;
+
+export function PaymentChoice({ value, onChange, name, mode }: { value: string; onChange: (code: string) => void; name: string; mode?: "purchase" | "delivery" }) {
   const [methods, setMethods] = useState<PaymentMethodOption[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -51,7 +58,7 @@ export function PaymentChoice({ value, onChange, name }: { value: string; onChan
 
   return (
     <fieldset>
-      <legend className="label">Choisir un mode de paiement</legend>
+      <legend className="sr-only">Choisir un mode de paiement</legend>
 
       {failed && <p className="mt-1 text-sm text-red-700">Impossible de charger les modes de paiement. Rechargez la page.</p>}
       {!methods && !failed && <div className="mt-1 h-[72px] animate-pulse rounded-xl bg-chip" />}
@@ -87,14 +94,19 @@ export function PaymentChoice({ value, onChange, name }: { value: string; onChan
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium">{m.name}</span>
+                  <span className="text-sm font-medium">{m.code === "cash_on_delivery" && mode ? CASH_TEXT[mode].name : m.name}</span>
                   {available ? (
                     <span className="pill bg-[#e2f3e5] text-[#1e7b3a]">Disponible</span>
                   ) : (
                     <span className="pill bg-chip text-ink/60">À venir</span>
                   )}
                 </span>
-                {m.description && <span className="mt-0.5 block text-[13px] text-muted">{m.description}</span>}
+                {(m.code === "cash_on_delivery" && mode ? CASH_TEXT[mode].description : m.description) && (
+                  <span className="mt-0.5 block text-[13px] text-muted">{m.code === "cash_on_delivery" && mode ? CASH_TEXT[mode].description : m.description}</span>
+                )}
+                <span className="mt-1.5 flex flex-wrap gap-1.5">
+                  <PaymentChips code={m.code} muted={!available} />
+                </span>
               </span>
               <span
                 aria-hidden="true"

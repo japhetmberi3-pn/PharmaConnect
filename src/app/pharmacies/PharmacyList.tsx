@@ -65,10 +65,10 @@ function List() {
       <PageTitle title="Pharmacies" subtitle={`${pharmacies.length} pharmacie${pharmacies.length > 1 ? "s" : ""} partenaire${pharmacies.length > 1 ? "s" : ""}`}>
         <div className="flex flex-wrap gap-2">
           <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrer par nom ou quartier" className="input w-72 max-w-full" />
-          <button type="button" onClick={aroundMe} disabled={locating} className={`btn ${me ? "btn-primary" : "btn-secondary"}`}>
+          <button type="button" data-tour="near-me" onClick={aroundMe} disabled={locating} className={`btn ${me ? "btn-primary" : "btn-secondary"}`}>
             <LocateFixed size={16} /> {locating ? "Localisation…" : "Autour de moi"}
           </button>
-          <button type="button" onClick={() => setShowMap((v) => !v)} className="btn btn-ghost" aria-pressed={showMap}>
+          <button type="button" data-tour="map" onClick={() => setShowMap((v) => !v)} className="btn btn-ghost" aria-pressed={showMap}>
             <MapIcon size={16} /> {showMap ? "Masquer la carte" : "Afficher la carte"}
           </button>
         </div>

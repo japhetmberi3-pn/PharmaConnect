@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Banknote, Bike, Check, MapPin, Navigation, Pencil, Phone, Plus, Send, Trash2, TriangleAlert, Truck, UserPlus, Wallet } from "lucide-react";
+import { Banknote, Bike, Check, MapPin, Navigation, Pencil, Phone, Plus, Printer, Send, Smartphone, Trash2, TriangleAlert, Truck, UserPlus, Wallet } from "lucide-react";
 import { Dialog } from "@/components/Dialog";
 import { Alert, Empty, Field, PageTitle, Segmented, Spinner, StatStrip } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -29,6 +29,9 @@ type Courier = CourierLite & {
   cash_to_remit: number;
   cash_count: number;
   due_month: number | null;
+  has_access: boolean;
+  access_blocked: boolean;
+  last_seen_at: string | null;
 };
 type Row = {
   id: number;
@@ -50,6 +53,7 @@ type Row = {
   payment_status: string | null;
   amount: number;
   delivery_fee: number;
+  delivery_method?: string | null;
   items_count: number;
   courier: CourierLite | null;
   delivered_at: string | null;
@@ -182,7 +186,7 @@ function Orders() {
                   <span className={`pill ${STATUS[r.delivery_status][1]}`}>{STATUS[r.delivery_status][0]}</span>
                   <span className="font-mono text-xs text-muted">{r.tracking_number ?? `#${r.id}`}</span>
                   <span className="text-xs text-muted">
-                    {r.items_count} article{r.items_count > 1 ? "s" : ""} · {formatPrice(r.amount + r.delivery_fee)}
+                    {r.delivery_method ? `${r.delivery_method} · ` : ""}{r.items_count} article{r.items_count > 1 ? "s" : ""} · {formatPrice(r.amount + r.delivery_fee)}
                     {r.payment_method === "cash_on_delivery" && r.payment_status !== "paid" && " · à encaisser"}
                   </span>
                 </div>
@@ -213,6 +217,9 @@ function Orders() {
                 )}
               </div>
               <div className="flex flex-wrap items-start justify-end gap-2 md:flex-col md:items-end">
+                <a href={`/pharmacie/livraisons/bon/${r.id}`} className="btn btn-ghost h-9 text-sm">
+                  <Printer size={15} /> Bon de livraison
+                </a>
                 {(r.delivery_status === "to_assign" || r.delivery_status === "failed") && (
                   <button className="btn btn-primary h-10" onClick={() => setAction({ kind: "assign", row: r })}>
                     <UserPlus size={16} /> {r.delivery_status === "failed" ? "Nouveau passage" : "Choisir un transporteur"}
@@ -281,9 +288,20 @@ function Buttons({ onClose, children }: { onClose: () => void; children: React.R
   );
 }
 
+const PRINT_KEY = "pc_delivery_print_on_assign";
+
 function AssignDialog({ row, couriers, onClose, onDone }: { row: Row; couriers: CourierLite[]; onClose: () => void; onDone: (m?: string) => void }) {
   const [id, setId] = useState<number | null>(row.courier?.id ?? null);
-  const { busy, error, send } = useSend(onDone);
+  // Après avoir confié la livraison : imprimer le bon tout de suite, ou être prévenu par notification (choix gardé sur ce poste).
+  const [after, setAfter] = useState<"print" | "notify">(() => (typeof window !== "undefined" && window.localStorage.getItem(PRINT_KEY) === "print" ? "print" : "notify"));
+  const choose = (v: "print" | "notify") => {
+    setAfter(v);
+    window.localStorage.setItem(PRINT_KEY, v);
+  };
+  const { busy, error, send } = useSend((m) => {
+    if (after === "print") window.open(`/pharmacie/livraisons/bon/${row.id}?imprimer=1`, "_blank");
+    onDone(m);
+  });
   return (
     <Dialog title="Qui livre cette commande ?" onClose={onClose}>
       <p className="mb-3 text-sm text-muted">
@@ -303,10 +321,27 @@ function AssignDialog({ row, couriers, onClose, onDone }: { row: Row; couriers: 
           ))}
         </div>
       )}
+      <div className="mt-4 rounded-xl border border-line p-3 text-sm">
+        <p className="font-medium">Ensuite</p>
+        <label className="mt-2 flex items-start gap-2">
+          <input type="radio" checked={after === "notify"} onChange={() => choose("notify")} />
+          <span>
+            Me prévenir par notification
+            <span className="block text-xs text-muted">À chaque étape : départ du livreur, remise, problème.</span>
+          </span>
+        </label>
+        <label className="mt-2 flex items-start gap-2">
+          <input type="radio" checked={after === "print"} onChange={() => choose("print")} />
+          <span>
+            Imprimer le bon de livraison maintenant
+            <span className="block text-xs text-muted">À remettre au livreur avec le colis. Les notifications arrivent aussi.</span>
+          </span>
+        </label>
+      </div>
       {error && <Alert>{error}</Alert>}
       <Buttons onClose={onClose}>
         <button className="btn btn-primary" disabled={!id || busy} onClick={() => send(`/shop/deliveries/${row.id}/assign`, "POST", { courier_id: id })}>
-          Confier la livraison
+          {after === "print" ? "Confier et imprimer" : "Confier la livraison"}
         </button>
       </Buttons>
     </Dialog>
@@ -391,6 +426,7 @@ function Couriers() {
   const [editing, setEditing] = useState<Courier | "new" | null>(null);
   const [removing, setRemoving] = useState<Courier | null>(null);
   const [settling, setSettling] = useState<Courier | null>(null);
+  const [access, setAccess] = useState<Courier | null>(null);
 
   const load = useCallback(() => {
     api<Courier[]>("/shop/couriers")
@@ -402,6 +438,7 @@ function Couriers() {
     setEditing(null);
     setRemoving(null);
     setSettling(null);
+    setAccess(null);
     if (m) setFlash(m);
     load();
   };
@@ -481,6 +518,16 @@ function Couriers() {
                   <p className="font-semibold tabular-nums">{c.due_month !== null ? formatPrice(c.due_month) : "—"}</p>
                 </div>
               </div>
+              {c.own && c.active && (
+                <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm">
+                  <span className="text-muted">
+                    {c.access_blocked ? "Espace livreur bloqué" : c.has_access ? (c.last_seen_at ? `Espace livreur : vu le ${formatDate(c.last_seen_at, true)}` : "Lien envoyé, pas encore ouvert") : "Pas encore d’espace livreur"}
+                  </span>
+                  <button className="link inline-flex cursor-pointer items-center gap-1" onClick={() => setAccess(c)}>
+                    <Smartphone size={14} /> {c.has_access ? "Gérer" : "Créer"}
+                  </button>
+                </div>
+              )}
               {c.cash_to_remit > 0 && (
                 <button className="btn btn-ghost mt-3 h-9 w-full text-sm" onClick={() => setSettling(c)}>
                   <Check size={15} /> {c.name.split(" ")[0]} m’a remis {formatPrice(c.cash_to_remit)}
@@ -493,7 +540,78 @@ function Couriers() {
       {editing && <CourierDialog courier={editing === "new" ? null : editing} onClose={() => setEditing(null)} onDone={done} />}
       {removing && <RemoveDialog courier={removing} onClose={() => setRemoving(null)} onDone={done} />}
       {settling && <SettleDialog courier={settling} onClose={() => setSettling(null)} onDone={done} />}
+      {access && <AccessDialog courier={access} onClose={() => setAccess(null)} onDone={done} />}
     </>
+  );
+}
+
+function AccessDialog({ courier, onClose, onDone }: { courier: Courier; onClose: () => void; onDone: (m?: string) => void }) {
+  const [pin, setPin] = useState("");
+  const [result, setResult] = useState<{ url: string; pin: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const text = result ? `Bonjour ${courier.name}, voici votre espace livreur PharmaConnect : ${result.url}\nVotre code : ${result.pin}\nNe le partagez avec personne.` : "";
+  const digits = courier.phone.replace(/\D/g, "");
+  const wa = `https://wa.me/${digits.startsWith("242") ? digits : `242${digits}`}?text=${encodeURIComponent(text)}`;
+
+  async function run(method: "POST" | "DELETE") {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<{ message: string; url?: string; pin?: string }>(`/shop/couriers/${courier.id}/access`, method, method === "POST" && pin ? { pin } : {});
+      if (method === "POST" && r.url && r.pin) setResult({ url: r.url, pin: r.pin });
+      else onDone(r.message);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog title={`Espace livreur de ${courier.name}`} onClose={result ? () => onDone() : onClose}>
+      {result ? (
+        <>
+          <p className="text-sm">Envoyez ce message au livreur maintenant : le lien et le code ne seront plus affichés.</p>
+          <div className="mt-3 rounded-xl bg-paper p-3 text-sm">
+            <p className="break-all font-mono text-xs">{result.url}</p>
+            <p className="mt-2">
+              Code : <span className="font-mono text-xl font-semibold tracking-[0.3em]">{result.pin}</span>
+            </p>
+          </div>
+          <a href={wa} target="_blank" rel="noreferrer" className="btn btn-primary mt-4 h-11 w-full">
+            Envoyer par WhatsApp
+          </a>
+          <button type="button" className="btn btn-ghost mt-2 h-10 w-full" onClick={() => void navigator.clipboard.writeText(text)}>
+            Copier le message
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="text-sm">
+            Le livreur reçoit un lien personnel et un code à 4 chiffres. Sur son téléphone, il voit seulement ses courses et signale lui-même « je pars », « colis remis » (avec le code
+            du client) ou « pas pu livrer ».
+          </p>
+          {courier.has_access && <p className="mt-2 text-sm text-muted">Un nouveau lien coupe l’ancien et déconnecte son téléphone.</p>}
+          <div className="mt-3">
+            <Field label="Code à 4 chiffres (facultatif)" hint="Laissez vide pour un code au hasard.">
+              <input inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} className="input w-40 font-mono" />
+            </Field>
+          </div>
+          {error && <Alert>{error}</Alert>}
+          <Buttons onClose={onClose}>
+            {courier.has_access && (
+              <button className="btn btn-danger" disabled={busy} onClick={() => void run("DELETE")}>
+                Couper l’accès
+              </button>
+            )}
+            <button className="btn btn-primary" disabled={busy || (pin !== "" && pin.length < 4)} onClick={() => void run("POST")}>
+              {courier.has_access ? "Nouveau lien" : "Créer l’accès"}
+            </button>
+          </Buttons>
+        </>
+      )}
+    </Dialog>
   );
 }
 

@@ -8,6 +8,7 @@ import { useData } from "@/lib/useData";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { CashSession, CashState, DayReport, downloadPdf, openPdf, PosProduct, Sale, SALE_STATUS, today } from "@/lib/cash";
 import { formatDate, formatPrice } from "@/lib/format";
+import { OfflineHint, useOnline } from "@/components/Offline";
 
 const BASE = "/shop/cash";
 type Tab = "sell" | "sales" | "session" | "report";
@@ -109,6 +110,7 @@ function OpenForm({ onDone }: { onDone: () => void }) {
 /* ---------- Vente ---------- */
 
 function Pos({ state, onSold }: { state: CashState; onSold: () => void }) {
+  const online = useOnline();
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   const [cart, setCart] = useState<Line[]>([]);
@@ -324,9 +326,10 @@ function Pos({ state, onSold }: { state: CashState; onSold: () => void }) {
             {fieldError(error, "customer_phone") && <p className="mt-1 text-xs text-red-700">{fieldError(error, "customer_phone")}</p>}
           </details>
           {general && <Alert>{general}</Alert>}
-          <button type="button" className="btn btn-primary h-12 w-full text-base" disabled={!cart.length || busy || (change !== null && change < 0)} onClick={submit}>
+          <button type="button" className="btn btn-primary h-12 w-full text-base" disabled={!cart.length || busy || !online || (change !== null && change < 0)} onClick={submit}>
             <Check size={18} /> {busy ? "Encaissement…" : `Encaisser ${formatPrice(total)}`}
           </button>
+          {!online && <OfflineHint>Hors connexion : la caisse demande Internet, pour que le stock et la comptabilité restent justes.</OfflineHint>}
         </div>
       </div>
 

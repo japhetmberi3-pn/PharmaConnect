@@ -8,7 +8,12 @@ import { BadgeCheck, FileText, LocateFixed, Star } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { ReserveButton } from "@/components/OfferList";
 import { OpenBadge } from "@/components/OpenBadge";
-import { ProductImage } from "@/components/ProductImage";
+import { ProductPhotoEditor } from "@/components/ProductPhotoEditor";
+import { ListenButton } from "@/components/ListenButton";
+import { autoDescription } from "@/lib/productText";
+import { queue } from "@/lib/offline";
+import { useSiteInfo } from "@/lib/site";
+import { textFor } from "@/lib/texts";
 import { Alert, Dot, Section, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { CATEGORIES, splitCategory } from "@/lib/categories";
@@ -33,6 +38,7 @@ export function ProductDetail({ initial = null }: { initial?: Medicine | null })
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<"price" | "distance">("price");
   const geo = usePosition();
+  const site = useSiteInfo();
   const [comparison, setComparison] = useState<Comparison | null>(null);
 
   useEffect(() => {
@@ -59,7 +65,9 @@ export function ProductDetail({ initial = null }: { initial?: Medicine | null })
 
   const split = splitCategory(medicine.description);
   const category = CATEGORIES.find((c) => c.label === split.category);
-  const description = split.text;
+  // Description écrite (pharmacie ou PharmaConnect), sinon description automatique depuis la fiche.
+  const description = split.text || autoDescription(medicine);
+  const advice = textFor("product.advice", site?.texts);
   const offers = comparison?.offers ?? [];
   const summary = comparison?.summary;
   const best = offers.find((o) => o.stock > 0) ?? null;
@@ -91,7 +99,14 @@ export function ProductDetail({ initial = null }: { initial?: Medicine | null })
       <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
         <div className="rounded-[20px] bg-white p-6">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-            <ProductImage src={medicine.image_url} alt={medicine.name} className="aspect-square w-full max-w-[180px] rounded-2xl sm:w-[160px]" />
+            <ProductPhotoEditor
+              productId={medicine.id}
+              src={medicine.image_url}
+              alt={medicine.name}
+              canEdit={!!user && (user.role === "admin" || ((user.role === "vendeur" || user.role === "seller") && (medicine.user_id === user.id || medicine.shop?.user_id === user.id)))}
+              className="aspect-square w-full max-w-[180px] rounded-2xl sm:w-[160px]"
+              onChange={(url) => setMedicine((m) => m && { ...m, image_url: url })}
+            />
             <div className="min-w-0">
               <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{medicine.name}</h1>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -104,7 +119,13 @@ export function ProductDetail({ initial = null }: { initial?: Medicine | null })
                   </span>
                 )}
               </div>
-              {description && <p className="mt-4 max-w-2xl text-[15px] leading-relaxed whitespace-pre-line text-muted">{description}</p>}
+              <div data-tour="description" className="mt-4 max-w-2xl">
+                <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink/80">{description}</p>
+                <p className="mt-2 text-[13px] text-muted">{advice}</p>
+                <div className="mt-3">
+                  <ListenButton text={`${medicine.name}. ${description} ${advice}`} label="Écouter la description" />
+                </div>
+              </div>
             </div>
           </div>
           {facts.length > 0 && (
@@ -124,7 +145,7 @@ export function ProductDetail({ initial = null }: { initial?: Medicine | null })
           )}
         </div>
 
-        <aside className="rounded-[20px] bg-brand p-6 text-white lg:sticky lg:top-24">
+        <aside data-tour="best-price" className="rounded-[20px] bg-brand p-6 text-white lg:sticky lg:top-24">
           {!comparison ? (
             <p className="text-sm text-white/70">Recherche des pharmacies…</p>
           ) : best ? (
@@ -153,7 +174,7 @@ export function ProductDetail({ initial = null }: { initial?: Medicine | null })
         </aside>
       </div>
 
-      <section className="mt-10">
+      <section className="mt-10" data-tour="compare">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-[17px] font-semibold">Comparer les pharmacies {summary && <span className="font-normal text-muted">({summary.pharmacies})</span>}</h2>
           <div className="flex gap-1 rounded-full bg-white p-1 text-sm" role="tablist" aria-label="Trier">
@@ -232,7 +253,7 @@ type ReviewData = { reviews: Review[]; average: number; count: number };
 
 function Reviews({ productId, canReview }: { productId: number; canReview: boolean }) {
   const [data, setData] = useState<ReviewData | null>(null);
-  const [rating, setRating] = useState(5);
+  const [rating, setRating] = useState(0); // aucune étoile tant que le client n'a pas choisi
   const [comment, setComment] = useState("");
   const [msg, setMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [version, setVersion] = useState(0);
@@ -245,9 +266,21 @@ function Reviews({ productId, canReview }: { productId: number; canReview: boole
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!rating) {
+      setMsg({ tone: "error", text: "Choisissez d’abord une note, de 1 à 5 étoiles." });
+      return;
+    }
+    if (!navigator.onLine) {
+      queue(`/products/${productId}/reviews`, { rating, comment: comment || null }, "Avis sur un médicament");
+      setComment("");
+      setRating(0);
+      setMsg({ tone: "success", text: "Vous êtes hors connexion : votre avis est enregistré et sera publié dès le retour du réseau." });
+      return;
+    }
     try {
       await api(`/products/${productId}/reviews`, "POST", { rating, comment: comment || null });
       setComment("");
+      setRating(0);
       setMsg({ tone: "success", text: "Merci, votre avis a été publié." });
       setVersion((v) => v + 1);
     } catch (err) {
@@ -288,12 +321,15 @@ function Reviews({ productId, canReview }: { productId: number; canReview: boole
         <form onSubmit={submit} className="max-w-xl space-y-3">
           <p className="text-sm font-medium">Donner votre avis</p>
           {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-          <div className="flex gap-0.5">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button type="button" key={n} onClick={() => setRating(n)} aria-label={`${n} sur 5`} className="cursor-pointer p-0.5">
-                <Star size={20} strokeWidth={1.5} className={n <= rating ? "fill-amber-400 text-amber-400" : "text-line"} />
-              </button>
-            ))}
+          <div className="flex items-center gap-2">
+            <div className="flex gap-0.5">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button type="button" key={n} onClick={() => setRating(n)} aria-label={`${n} sur 5`} aria-pressed={rating === n} className="cursor-pointer p-0.5">
+                  <Star size={22} strokeWidth={1.5} className={n <= rating ? "fill-amber-400 text-amber-400" : "text-line"} />
+                </button>
+              ))}
+            </div>
+            <span className="text-sm text-muted">{rating ? `${rating} / 5` : "Touchez les étoiles pour noter"}</span>
           </div>
           <textarea
             value={comment}
@@ -303,7 +339,9 @@ function Reviews({ productId, canReview }: { productId: number; canReview: boole
             placeholder="Accueil, délai, conseils… (évitez les informations médicales personnelles)"
             className="input"
           />
-          <button className="btn btn-secondary">Publier</button>
+          <button className="btn btn-secondary" disabled={!rating}>
+            Publier
+          </button>
         </form>
       )}
     </div>
