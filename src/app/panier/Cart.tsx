@@ -1,5 +1,6 @@
 "use client";
 
+import { PRESCRIPTION_ACCEPT, uploadPrescription } from "@/components/orders/PrescriptionPanel";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -131,7 +132,8 @@ function PharmacyGroup({
   const [customTime, setCustomTime] = useState(false);
   const pickupAddress = [detail(pharmacy?.description ?? null, "Adresse"), detail(pharmacy?.description ?? null, "Quartier")].filter(Boolean).join(", ");
   const slots = useMemo(() => deliverySlots(), []);
-  const [prescription, setPrescription] = useState(false);
+  const [prescription, setPrescription] = useState<File | null>(null);
+  const needsPrescription = items.some((i) => i.product.prescription_required);
   const [form, setForm] = useState({
     recipient_name: "",
     phone: "",
@@ -147,27 +149,41 @@ function PharmacyGroup({
   const [sending, setSending] = useState(false);
 
   const total = orderTotal(items.map((i) => ({ price: i.product.price, quantity: i.quantity })));
-  const grandTotal = total + (mode === "delivery" ? deliveryFee : 0);
+  const [promoInput, setPromoInput] = useState("");
+  const [applied, setPromo] = useState<{ code: string; discount: number; total: number } | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  // Panier modifié depuis l'essai du code : la remise est à recalculer.
+  const promo = applied && applied.total === total ? applied : null;
+  const discount = promo ? Math.min(promo.discount, total) : 0;
+  const grandTotal = total - discount + (mode === "delivery" ? deliveryFee : 0);
+
+  async function applyPromo() {
+    if (!promoInput.trim()) return;
+    setPromoError(null);
+    try {
+      const r = await api<{ code: string; discount: number }>("/promo-codes/check", "POST", { promo_code: promoInput.trim(), items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })) });
+      setPromo({ ...r, total });
+    } catch (err) {
+      setPromo(null);
+      setPromoError(errorMessage(err));
+    }
+  }
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
     setSending(true);
     setError(null);
-    // Le backend n'a pas encore de champ pour l'ordonnance : elle est signalée dans la note.
-    const note = [
-      prescription ? "Ordonnance : le client la présentera au pharmacien." : null,
-      form.note || null,
-    ]
-      .filter(Boolean)
-      .join("\n");
+    const note = form.note.trim();
 
     const body: Record<string, unknown> = {
       items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
       order_type: mode,
       payment_method: payment || null,
       delivery_note: note || null,
+      promo_code: promo?.code ?? null,
     };
+    if (mode === "purchase" && form.phone.trim()) body.phone = form.phone.trim();
     if (mode === "delivery") {
       Object.assign(body, {
         recipient_name: form.recipient_name,
@@ -184,6 +200,8 @@ function PharmacyGroup({
 
     try {
       const r = await api<{ order: Order }>("/orders", "POST", body);
+      // Ordonnance envoyée après la commande ; en cas d'échec, le client la renvoie depuis sa commande.
+      if (prescription) await uploadPrescription(r.order.id, prescription).catch(() => undefined);
       onSent();
       router.push(`/commandes/${r.order.id}`);
     } catch (err) {
@@ -366,14 +384,30 @@ function PharmacyGroup({
         </div>
 
         <div className="space-y-3">
-          <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-            <input type="checkbox" checked={prescription} onChange={(e) => setPrescription(e.target.checked)} className="mt-0.5 accent-brand" />
-            <span>J&apos;ai une ordonnance (je la montrerai au pharmacien{mode === "delivery" ? " ou au livreur" : ""})</span>
-          </label>
+          {mode === "purchase" && (
+            <Field label="Téléphone (facultatif, pour être prévenu par SMS)">
+              <input type="tel" value={form.phone} onChange={set("phone")} placeholder="06 000 00 00" className="input" autoComplete="tel" />
+            </Field>
+          )}
+          <Field label={needsPrescription ? "Ordonnance (photo ou PDF)" : "Ordonnance (facultatif)"}>
+            <input type="file" accept={PRESCRIPTION_ACCEPT} onChange={(e) => setPrescription(e.target.files?.[0] ?? null)} className="input py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-paper file:px-3 file:py-1 file:text-sm" />
+          </Field>
           <Field label="Message à la pharmacie (facultatif)">
             <textarea value={form.note} onChange={set("note")} rows={2} className="input" />
           </Field>
         </div>
+
+        {!promo && (
+          <div>
+            <div className="flex gap-2">
+              <input value={promoInput} onChange={(e) => setPromoInput(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyPromo(); } }} placeholder="Code promo" maxLength={40} className="input min-w-0 flex-1 uppercase" />
+              <button type="button" onClick={applyPromo} disabled={!promoInput.trim()} className="btn btn-ghost">
+                Appliquer
+              </button>
+            </div>
+            {promoError && <p className="mt-1 text-xs text-red-700">{promoError}</p>}
+          </div>
+        )}
 
         {/* Récapitulatif */}
         <div data-tour="total" className="rounded-xl bg-paper p-4 text-sm">
@@ -381,6 +415,17 @@ function PharmacyGroup({
             <span className="text-muted">Médicaments</span>
             <span className="tabular-nums">{formatPrice(total)}</span>
           </div>
+          {promo && (
+            <div className="mt-1 flex justify-between">
+              <span className="text-muted">
+                Code {promo.code}{" "}
+                <button type="button" onClick={() => setPromo(null)} className="underline">
+                  retirer
+                </button>
+              </span>
+              <span className="tabular-nums">− {formatPrice(discount)}</span>
+            </div>
+          )}
           <div className="mt-1 flex justify-between">
             <span className="text-muted">{mode === "delivery" ? `Livraison${method ? ` (${method.name})` : ""}` : "Retrait en pharmacie"}</span>
             <span className="tabular-nums">{mode === "delivery" && deliveryFee > 0 ? formatPrice(deliveryFee) : "Gratuit"}</span>

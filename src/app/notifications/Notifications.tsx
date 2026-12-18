@@ -13,7 +13,7 @@ import { Alert, Empty, PageTitle, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { groupByDay } from "@/lib/history";
-import { kindOf, linkOf, titleOf, type NotifCategory } from "@/lib/notify";
+import { kindOf, linkOf, notifDelta, titleOf, type NotifCategory } from "@/lib/notify";
 import type { AppNotification } from "@/lib/types";
 
 type Data = { notifications: AppNotification[]; unread_count: number; total: number };
@@ -51,7 +51,8 @@ function Page() {
     return () => window.removeEventListener(REFRESH_EVENT + ":push", load);
   }, [load]);
 
-  async function run(path: string, method: "PATCH" | "DELETE") {
+  async function run(path: string, method: "PATCH" | "DELETE", delta?: number | "reset") {
+    if (delta !== undefined) notifDelta(delta);
     try {
       await api(path, method);
       load();
@@ -61,7 +62,10 @@ function Page() {
   }
 
   async function open(n: AppNotification) {
-    if (!n.read_at) await api(`/notifications/${n.id}/read`, "PATCH").catch(() => {});
+    if (!n.read_at) {
+      notifDelta(-1);
+      await api(`/notifications/${n.id}/read`, "PATCH").catch(() => {});
+    }
     window.dispatchEvent(new Event(REFRESH_EVENT));
     router.push(linkOf(n));
   }
@@ -72,10 +76,15 @@ function Page() {
   return (
     <div className="max-w-3xl">
       <PageTitle title="Notifications" subtitle={unread > 0 ? `${unread} non lue${unread > 1 ? "s" : ""}` : "Vous êtes à jour"}>
-        {tab !== "reglages" && unread > 0 && (
-          <button onClick={() => run("/notifications/read-all", "PATCH")} className="btn btn-secondary">
-            <CheckCheck size={16} /> Tout marquer comme lu
-          </button>
+        {tab !== "reglages" && (
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => run("/notifications/read-all", "PATCH", "reset")} disabled={unread === 0} className="btn btn-secondary">
+              <CheckCheck size={16} /> Tout lire
+            </button>
+            <button onClick={() => confirm("Supprimer toutes vos notifications ?") && run("/notifications", "DELETE", "reset")} disabled={!data?.total} className="btn btn-secondary hover:text-red-600">
+              <Trash2 size={16} /> Tout supprimer
+            </button>
+          </div>
         )}
       </PageTitle>
 
@@ -121,17 +130,16 @@ function Page() {
                       {n.data.type === "stock_report" && <StockSummary data={n.data} />}
                       <p className={`mt-1 text-xs ${n.read_at ? "text-muted" : "font-medium text-[#1e7b3a]"}`}>{timeAgo(n.created_at)}</p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                    <div className="flex shrink-0 items-center gap-1">
                       {!n.read_at && (
-                        <button onClick={() => run(`/notifications/${n.id}/read`, "PATCH")} title="Marquer comme lu" aria-label="Marquer comme lu" className="grid size-9 cursor-pointer place-items-center rounded-full text-muted hover:bg-white hover:text-ink">
+                        <button onClick={() => run(`/notifications/${n.id}/read`, "PATCH", -1)} title="Marquer comme lu" aria-label="Marquer comme lu" className="grid size-9 cursor-pointer place-items-center rounded-full text-muted hover:bg-white hover:text-ink">
                           <Check size={17} />
                         </button>
                       )}
-                      <button onClick={() => run(`/notifications/${n.id}`, "DELETE")} title="Supprimer" aria-label="Supprimer la notification" className="grid size-9 cursor-pointer place-items-center rounded-full text-muted hover:bg-white hover:text-red-600">
+                      <button onClick={() => run(`/notifications/${n.id}`, "DELETE", n.read_at ? undefined : -1)} title="Supprimer" aria-label="Supprimer la notification" className="grid size-9 cursor-pointer place-items-center rounded-full text-muted hover:bg-white hover:text-red-600">
                         <Trash2 size={16} />
                       </button>
                     </div>
-                    {!n.read_at && <span className="absolute top-5 right-4 size-2.5 rounded-full bg-[#1e7b3a] sm:group-hover:hidden" aria-hidden="true" />}
                   </li>
                 ))}
               </ul>

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Geist_Mono, Poppins } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
 import { AuthProvider } from "@/components/AuthProvider";
@@ -35,7 +36,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="fr" className={`${poppins.variable} ${geistMono.variable} h-full`}>
       <body className="flex min-h-full flex-col font-sans">
         <AuthProvider>
-          <AppShell>{children}</AppShell>
+          {/* L'en-tête lit l'adresse (?tab=…) : rendu dans le navigateur, sous une limite Suspense. */}
+          <Suspense fallback={null}>
+            <AppShell>{children}</AppShell>
+          </Suspense>
         </AuthProvider>
       </body>
     </html>

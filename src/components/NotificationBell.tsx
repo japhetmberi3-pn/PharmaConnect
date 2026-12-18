@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, CheckCheck, Settings } from "lucide-react";
+import { Bell, Check, Settings, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
-import { badge, kindOf, linkOf, titleOf } from "@/lib/notify";
+import { badge, kindOf, linkOf, notifDelta, titleOf } from "@/lib/notify";
 import type { AppNotification } from "@/lib/types";
 import { NotifIcon } from "./NotifIcon";
 import { DevicePushToggle } from "./DevicePush";
@@ -52,14 +52,43 @@ export function NotificationBell({ count, onChange }: { count: number; onChange:
   async function openOne(n: AppNotification) {
     setOpen(false);
     if (!n.read_at) {
+      notifDelta(-1);
       await api(`/notifications/${n.id}/read`, "PATCH").catch(() => {});
       onChange();
     }
     router.push(linkOf(n));
   }
 
+  // Actions sur place : la liste change tout de suite, le serveur suit.
+  const patchList = (fn: (l: AppNotification[]) => AppNotification[]) => setData((d) => (d ? { ...d, notifications: fn(d.notifications) } : d));
+
+  async function readOne(n: AppNotification) {
+    patchList((l) => l.map((x) => (x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x)));
+    notifDelta(-1);
+    await api(`/notifications/${n.id}/read`, "PATCH").catch(() => {});
+    onChange();
+  }
+
+  async function removeOne(n: AppNotification) {
+    patchList((l) => l.filter((x) => x.id !== n.id));
+    if (!n.read_at) notifDelta(-1);
+    await api(`/notifications/${n.id}`, "DELETE").catch(() => {});
+    onChange();
+  }
+
   async function readAll() {
+    patchList((l) => l.map((x) => ({ ...x, read_at: x.read_at ?? new Date().toISOString() })));
+    notifDelta("reset");
     await api("/notifications/read-all", "PATCH").catch(() => {});
+    onChange();
+    load();
+  }
+
+  async function removeAll() {
+    if (!confirm("Supprimer toutes vos notifications ?")) return;
+    patchList(() => []);
+    notifDelta("reset");
+    await api("/notifications", "DELETE").catch(() => {});
     onChange();
     load();
   }
@@ -86,28 +115,31 @@ export function NotificationBell({ count, onChange }: { count: number; onChange:
         <div role="dialog" aria-label="Notifications" className="fixed inset-x-3 top-24 z-50 flex max-h-[75vh] flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-[400px]">
           <div className="flex items-center justify-between gap-2 px-4 pt-4">
             <h2 className="text-lg font-semibold">Notifications</h2>
-            <div className="flex items-center gap-1">
-              {count > 0 && (
-                <button onClick={readAll} title="Tout marquer comme lu" aria-label="Tout marquer comme lu" className="grid size-9 cursor-pointer place-items-center rounded-full text-muted hover:bg-paper hover:text-ink">
-                  <CheckCheck size={18} />
-                </button>
-              )}
-              <Link href="/notifications?tab=reglages" onClick={() => setOpen(false)} title="Réglages" aria-label="Réglages des notifications" className="grid size-9 place-items-center rounded-full text-muted hover:bg-paper hover:text-ink">
-                <Settings size={18} />
-              </Link>
-            </div>
+            <Link href="/notifications?tab=reglages" onClick={() => setOpen(false)} title="Réglages" aria-label="Réglages des notifications" className="grid size-9 place-items-center rounded-full text-muted hover:bg-paper hover:text-ink">
+              <Settings size={18} />
+            </Link>
           </div>
-          <div className="flex gap-2 px-4 pt-2 pb-3">
-            {(["all", "unread"] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                aria-pressed={tab === t}
-                className={`cursor-pointer rounded-full px-3 py-1 text-sm font-medium ${tab === t ? "bg-[#e2f3e5] text-[#0e3b2e]" : "text-muted hover:bg-paper"}`}
-              >
-                {t === "all" ? "Toutes" : `Non lues${count ? ` (${count})` : ""}`}
+          <div className="flex items-center justify-between gap-2 px-4 pt-2 pb-3">
+            <div className="flex gap-2">
+              {(["all", "unread"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTab(t)}
+                  aria-pressed={tab === t}
+                  className={`cursor-pointer rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap ${tab === t ? "bg-[#e2f3e5] text-[#0e3b2e]" : "text-muted hover:bg-paper"}`}
+                >
+                  {t === "all" ? "Toutes" : `Non lues${count ? ` (${count})` : ""}`}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center">
+              <button onClick={readAll} disabled={count === 0} className="cursor-pointer rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap text-[#1e7b3a] hover:bg-paper disabled:cursor-default disabled:text-muted disabled:hover:bg-transparent">
+                Tout lire
               </button>
-            ))}
+              <button onClick={removeAll} disabled={!data?.notifications.length} className="cursor-pointer rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap text-muted hover:bg-paper hover:text-red-600 disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-muted">
+                Tout supprimer
+              </button>
+            </div>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">
@@ -123,16 +155,25 @@ export function NotificationBell({ count, onChange }: { count: number; onChange:
             {data && data.notifications.length > 0 && (
               <ul>
                 {data.notifications.map((n) => (
-                  <li key={n.id}>
-                    <button onClick={() => openOne(n)} className={`flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left hover:bg-paper ${n.read_at ? "" : "bg-[#f3f9ec]"}`}>
+                  <li key={n.id} className={`flex items-start gap-1 border-b border-line/60 pr-2 last:border-0 ${n.read_at ? "" : "bg-[#f3f9ec]"}`}>
+                    <button onClick={() => openOne(n)} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 py-3 pl-4 text-left hover:opacity-80">
                       <NotifIcon kind={kindOf(n)} size="sm" />
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold">{titleOf(n)}</span>
-                        <span className={`line-clamp-2 text-sm ${n.read_at ? "text-muted" : "text-ink"}`}>{n.data.message}</span>
+                        <span className={`block text-sm ${n.read_at ? "text-muted" : "text-ink"}`}>{n.data.message}</span>
                         <span className={`mt-0.5 block text-xs ${n.read_at ? "text-muted" : "font-medium text-[#1e7b3a]"}`}>{timeAgo(n.created_at)}</span>
                       </span>
-                      {!n.read_at && <span className="mt-2 size-2.5 shrink-0 rounded-full bg-[#1e7b3a]" aria-label="Non lue" />}
                     </button>
+                    <span className="flex shrink-0 flex-col pt-2">
+                      {!n.read_at && (
+                        <button onClick={() => readOne(n)} title="Marquer comme lu" aria-label="Marquer comme lu" className="grid size-8 cursor-pointer place-items-center rounded-full text-[#1e7b3a] hover:bg-white">
+                          <Check size={16} />
+                        </button>
+                      )}
+                      <button onClick={() => removeOne(n)} title="Supprimer" aria-label="Supprimer la notification" className="grid size-8 cursor-pointer place-items-center rounded-full text-muted hover:bg-white hover:text-red-600">
+                        <Trash2 size={15} />
+                      </button>
+                    </span>
                   </li>
                 ))}
               </ul>

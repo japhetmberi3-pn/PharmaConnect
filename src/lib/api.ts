@@ -78,7 +78,23 @@ function translate(message: string): string {
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-export async function api<T>(path: string, method: Method = "GET", body?: unknown): Promise<T> {
+/**
+ * Lectures identiques en cours (même page qui demande deux fois la même chose, compteurs, double rendu
+ * de React en développement) : une seule requête part, tous reçoivent la même réponse.
+ */
+const inflight = new Map<string, Promise<unknown>>();
+
+export function api<T>(path: string, method: Method = "GET", body?: unknown): Promise<T> {
+  if (method !== "GET") return request<T>(path, method, body);
+  const key = `${getToken() ?? ""}|${path}`;
+  const running = inflight.get(key);
+  if (running) return running as Promise<T>;
+  const p = request<T>(path, method, body).finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+async function request<T>(path: string, method: Method, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json", "X-App": APP_ID };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;

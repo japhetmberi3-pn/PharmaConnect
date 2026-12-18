@@ -38,6 +38,16 @@ export function OrderTable({ orders, showClient = false, showExpiry = false }: {
                     {o.order_type === "delivery" ? "Livraison à domicile" : "Retrait en pharmacie"}
                     {pharmacies && ` · ${pharmacies}`}
                   </span>
+                  {(o.prescription || (o.payment_method === "mobile_money" && o.payment_status !== "paid" && o.status === "pending")) && (
+                    <span className="mt-1 flex flex-wrap gap-1.5 text-xs">
+                      {o.prescription && (
+                        <span className={`rounded-full px-2 py-0.5 ${o.prescription.status === "pending" ? "bg-amber-50 text-amber-800" : o.prescription.status === "accepted" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>
+                          Ordonnance {o.prescription.status === "pending" ? "à vérifier" : o.prescription.status === "accepted" ? "acceptée" : "refusée"}
+                        </span>
+                      )}
+                      {o.payment_method === "mobile_money" && o.payment_status !== "paid" && o.status === "pending" && <span className="rounded-full bg-stone-100 px-2 py-0.5 text-muted">En attente de paiement</span>}
+                    </span>
+                  )}
                   {expiry && <span className="block text-xs text-muted">Visible jusqu’au {expiry.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</span>}
                 </span>
                 <span className="td text-muted">{formatDate(o.created_at)}</span>

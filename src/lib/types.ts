@@ -83,7 +83,24 @@ export interface OrderItem {
   product?: Medicine | null;
 }
 
+/** État de l'ordonnance jointe (le fichier se lit à part, droits vérifiés). */
+export interface PrescriptionInfo {
+  status: "pending" | "accepted" | "rejected";
+  rejection_reason: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  mime: string;
+  available: boolean;
+}
+
 export interface Order {
+  prescription_info?: PrescriptionInfo | null;
+  /** Listes : état de l'ordonnance jointe. */
+  prescription?: { status: PrescriptionInfo["status"] } | null;
+  awaiting_payment?: boolean;
+  promo_code?: string | null;
+  /** Remise du code promo sur les articles (FCFA). */
+  discount?: number | string;
   id: number;
   user_id: number;
   status: OrderStatus;

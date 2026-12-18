@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { NOTIF_DELTA_EVENT } from "@/lib/notify";
 import { MobileTabBar } from "./MobileTabBar";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { BadgeCheck, Bell, ChevronDown, CircleUserRound, ClipboardList, LayoutGrid, LifeBuoy, LogOut, Mail, MapPin, Menu, MessageCircle, MessageSquareHeart, Package, Pill, Printer, ScrollText, Search, ShieldCheck, ShoppingBag, Star, Store, Users, X, type LucideIcon, Calculator, Landmark, History, Clock, Moon, Truck } from "lucide-react";
+import { BadgeCheck, Bell, ChevronDown, CircleUserRound, ClipboardList, LayoutGrid, LifeBuoy, LogOut, Mail, MapPin, Menu, MessageCircle, MessageSquareHeart, Package, Pill, Printer, ScrollText, Search, ShieldCheck, ShoppingBag, Star, Store, Users, X, type LucideIcon, Calculator, Landmark, History, Clock, Moon, Truck, FileText } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { REFRESH_EVENT } from "./Header";
 import { GuestShell } from "./GuestShell";
@@ -113,6 +114,7 @@ function navFor(user: User, c: Counts, texts?: Record<string, string>): { label:
           { href: "/pharmacie/caisse", label: "Caisse", icon: Calculator },
           { href: "/pharmacie/comptabilite", label: "Comptabilité", icon: Landmark },
           { href: "/pharmacie/commandes", label: "Demandes", icon: ClipboardList, count: c.pending },
+          { href: "/pharmacie/ordonnances", label: "Ordonnances", icon: FileText },
           { href: "/pharmacie/livraisons", label: "Livraisons", icon: Truck },
           { href: "/pharmacie/catalogue", label: "Catalogue et stocks", icon: Package },
           { href: "/pharmacie/historique", label: "Historique", icon: History },
@@ -164,31 +166,31 @@ function useCounts(user: User, pathname: string): Counts {
   useEffect(() => {
     const bump = () => setTick((t) => t + 1);
     window.addEventListener(REFRESH_EVENT, bump);
-    // Sans notification sur l'appareil, les compteurs se rafraîchissent quand même chaque minute.
-    const timer = window.setInterval(() => document.visibilityState === "visible" && bump(), 60_000);
+    // Lu / supprimé : le compteur bouge immédiatement, puis le serveur confirme.
+    const delta = (e: Event) => {
+      const d = (e as CustomEvent<number | "reset">).detail;
+      setCounts((c) => ({ ...c, notif: d === "reset" ? 0 : Math.max(0, c.notif + d) }));
+      bump();
+    };
+    window.addEventListener(NOTIF_DELTA_EVENT, delta);
+    // Sans notification sur l'appareil, les compteurs se rafraîchissent quand même toutes les 30 s.
+    const timer = window.setInterval(() => document.visibilityState === "visible" && bump(), 30_000);
     return () => {
+      window.removeEventListener(NOTIF_DELTA_EVENT, delta);
       window.removeEventListener(REFRESH_EVENT, bump);
       window.clearInterval(timer);
     };
   }, []);
 
+  // Chaque compteur s'affiche dès qu'il arrive ; en cas d'échec, il garde sa dernière valeur (jamais remis à 0 par erreur).
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      user.role === "client"
-        ? api<{ items: CartItem[] }>("/cart").then((r) => r.items.reduce((s, i) => s + i.quantity, 0)).catch(() => 0)
-        : Promise.resolve(0),
-      api<{ unread_count: number }>("/notifications").then((r) => r.unread_count).catch(() => 0),
-      api<{ unread_count?: number }[]>("/conversations")
-        .then((l) => l.reduce((s, c) => s + (c.unread_count ?? 0), 0))
-        .catch(() => 0),
-      isPharmacist(user.role)
-        ? api<{ status: string }[]>("/orders").then((o) => o.filter((x) => x.status === "pending").length).catch(() => 0)
-        : Promise.resolve(0),
-      user.role === "admin"
-        ? api<{ stats: { new: number } }>("/admin/feedback?per_page=5").then((r) => r.stats.new).catch(() => 0)
-        : Promise.resolve(0),
-    ]).then(([cart, notif, msg, pending, feedback]) => !cancelled && setCounts({ cart, notif, msg, pending, feedback }));
+    const put = <K extends keyof Counts>(key: K, p: Promise<Counts[K]>) => p.then((v) => !cancelled && setCounts((c) => ({ ...c, [key]: v }))).catch(() => {});
+    put("notif", api<{ unread_count: number }>("/notifications?limit=1").then((r) => r.unread_count));
+    if (user.role === "client") put("cart", api<{ items: CartItem[] }>("/cart").then((r) => r.items.reduce((s, i) => s + i.quantity, 0)));
+    put("msg", api<{ unread_count?: number }[]>("/conversations").then((l) => l.reduce((s, c) => s + (c.unread_count ?? 0), 0)));
+    if (isPharmacist(user.role)) put("pending", api<{ status: string }[]>("/orders").then((o) => o.filter((x) => x.status === "pending").length));
+    if (user.role === "admin") put("feedback", api<{ stats: { new: number } }>("/admin/feedback?per_page=5").then((r) => r.stats.new));
     return () => {
       cancelled = true;
     };

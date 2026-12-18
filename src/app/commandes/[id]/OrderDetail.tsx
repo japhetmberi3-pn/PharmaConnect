@@ -14,6 +14,8 @@ import { formatDate, formatPrice, isPharmacist, orderTotal, STATUS_LABEL } from 
 import type { Order, OrderStatus } from "@/lib/types";
 import { productHref } from "@/lib/links";
 import { DeliveryTracker } from "@/components/orders/DeliveryTracker";
+import { MobileMoneyPay } from "@/components/orders/MobileMoneyPay";
+import { PrescriptionPanel } from "@/components/orders/PrescriptionPanel";
 
 const FLOW: OrderStatus[] = ["pending", "confirmed", "preparing", "shipped", "delivered"];
 
@@ -123,13 +125,31 @@ function Detail() {
           <button disabled={busy} onClick={() => changeStatus("cancelled")} className="btn btn-danger">
             {order.status === "pending" ? "Refuser" : "Annuler"}
           </button>
-          {next && (
-            <button disabled={busy} onClick={() => changeStatus(next.status)} className="btn btn-primary">
-              {next.label}
-            </button>
+          {order.awaiting_payment ? (
+            <span className="text-sm text-muted">En attente du paiement Mobile Money du client : confirmation possible une fois payé.</span>
+          ) : (
+            next && (
+              <button disabled={busy} onClick={() => changeStatus(next.status)} className="btn btn-primary">
+                {next.label}
+              </button>
+            )
           )}
         </div>
       )}
+
+      {order.user_id === user?.id && order.payment_method === "mobile_money" && order.payment_status !== "paid" && order.status !== "cancelled" && (
+        <MobileMoneyPay orderId={order.id} phone={order.phone} onPaid={() => setOrder((o) => (o ? { ...o, payment_status: "paid", awaiting_payment: false } : o))} />
+      )}
+
+      <PrescriptionPanel
+        orderId={order.id}
+        info={order.prescription_info ?? null}
+        isOwner={order.user_id === user?.id}
+        canReview={canManage}
+        open={open}
+        required={order.items.some((i) => i.product?.prescription_required)}
+        onChange={(p) => setOrder((o) => (o ? { ...o, prescription_info: p } : o))}
+      />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_300px]">
         <section className="panel self-start overflow-hidden">
@@ -164,11 +184,19 @@ function Detail() {
               ))}
             </tbody>
             <tfoot className="border-t border-line">
+              {Number(order.discount ?? 0) > 0 && (
+                <tr>
+                  <td colSpan={3} className="td text-muted">
+                    Code promo {order.promo_code}
+                  </td>
+                  <td className="td text-right tabular-nums text-muted">− {formatPrice(Number(order.discount))}</td>
+                </tr>
+              )}
               <tr>
                 <td colSpan={3} className="td text-muted">
                   Total
                 </td>
-                <td className="td text-right tabular-nums font-medium">{formatPrice(orderTotal(order.items))}</td>
+                <td className="td text-right tabular-nums font-medium">{formatPrice(Math.max(0, orderTotal(order.items) - Number(order.discount ?? 0)))}</td>
               </tr>
             </tfoot>
           </table>
@@ -202,7 +230,7 @@ function Detail() {
                 {PAYMENT_LABELS[order.payment_method] ?? order.payment_method}
                 {order.payment_status && (
                   <span className={`block ${order.payment_status === "paid" ? "text-[#1e7b3a]" : "text-muted"}`}>
-                    {PAYMENT_STATUS[order.payment_status] ?? order.payment_status}
+                    {order.payment_method === "mobile_money" && order.payment_status === "pending" ? "En attente de paiement" : (PAYMENT_STATUS[order.payment_status] ?? order.payment_status)}
                     {order.payment_status === "paid" && order.paid_at && ` le ${formatDate(order.paid_at)}`}
                   </span>
                 )}

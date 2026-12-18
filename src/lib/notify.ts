@@ -9,6 +9,9 @@ export const TYPE_KIND: Record<string, NotifKind> = {
   delivery: "order",
   delivery_update: "order",
   product_purchased: "order",
+  order_paid: "order",
+  prescription_received: "order",
+  prescription_reviewed: "order",
   message_received: "message",
   stock_report: "stock",
   certification: "account",
@@ -23,6 +26,9 @@ export const KIND_TITLE: Record<string, string> = {
   delivery: "Votre livraison",
   delivery_update: "Livraison",
   product_purchased: "Commande enregistrée",
+  order_paid: "Paiement reçu",
+  prescription_received: "Ordonnance à vérifier",
+  prescription_reviewed: "Votre ordonnance",
   message_received: "Nouveau message",
   stock_report: "État du stock",
   certification: "Certification",
@@ -38,6 +44,12 @@ export const titleOf = (n: AppNotification): string => (typeof n.data.title === 
 export function linkOf(n: AppNotification): string {
   const url = n.data.url;
   return typeof url === "string" && /^\/(?![\/\\])/.test(url) ? url : "/notifications";
+}
+
+/** Change le compteur tout de suite (avant la relecture du serveur) : -1 lue, -n tout lu, etc. */
+export const NOTIF_DELTA_EVENT = "pharma:notif-delta";
+export function notifDelta(delta: number | "reset") {
+  window.dispatchEvent(new CustomEvent(NOTIF_DELTA_EVENT, { detail: delta }));
 }
 
 /** Compteur affiché sur la cloche : « 9+ » au-delà de 9. */
